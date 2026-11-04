@@ -1,0 +1,25 @@
+import { ApiError, createApiClient } from "./client";
+
+describe("api client", () => {
+  it("throws when the base URL is missing", async () => {
+    const request = createApiClient({ baseUrl: "" });
+    await expect(request("/cards")).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("retries a server error and then succeeds", async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 500 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ok: true }),
+      });
+    const request = createApiClient({
+      baseUrl: "https://example.test",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      retries: 1,
+    });
+    await expect(request("/health")).resolves.toEqual({ ok: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});

@@ -1,0 +1,131 @@
+import { create } from "zustand";
+
+import { cards, getCard, type CardId, type PositionId } from "@/kernel/catalog";
+import { eventBus } from "@/kernel/events/bus";
+import { createPersistedStore, persistKey } from "@/kernel/store/createSlice";
+
+import { localDateKey, resolveCardOfDay } from "../rules/day";
+import { drawDistinct } from "../rules/draw";
+import { isSchemeId, SCHEMES, type SchemeId } from "../rules/schemes";
+
+export type DrawnCard = { cardId: CardId; position: PositionId };
+
+type Session = {
+  scheme: SchemeId;
+  question?: string;
+  cards: DrawnCard[];
+  stage: "question" | "layout" | "result";
+  emitted: boolean;
+};
+
+type DayState = {
+  cardOfDay: { date: string; cardId: CardId } | null;
+  reportedDay: string | null;
+  openedOn: string | null;
+  seenOn: string | null;
+  rememberDay: (value: { date: string; cardId: CardId }) => void;
+  markDayReported: (date: string) => void;
+  markDayOpened: (date: string) => void;
+  markDaySeen: (date: string) => void;
+};
+
+type SessionState = {
+  session: Session | null;
+  begin: (scheme: string) => void;
+  ask: (question: string) => void;
+  openReading: () => void;
+};
+
+const cardIds = cards.map((card) => card.id);
+
+export const useDayStore = createPersistedStore<DayState>(persistKey("spreads", "day"), (set) => ({
+  cardOfDay: null,
+  reportedDay: null,
+  openedOn: null,
+  seenOn: null,
+  rememberDay: (cardOfDay) => set({ cardOfDay }),
+  markDayReported: (reportedDay) => set({ reportedDay }),
+  markDayOpened: (openedOn) => set({ openedOn }),
+  markDaySeen: (seenOn) => set({ seenOn }),
+}));
+
+export const useSessionStore = create<SessionState>((set, get) => ({
+  session: null,
+  begin: (value) => {
+    if (!isSchemeId(value)) {
+      set({ session: null });
+      return;
+    }
+    if (value === "day") {
+      const today = localDateKey(new Date());
+      const resolved = resolveCardOfDay({
+        ids: cardIds,
+        today,
+        stored: useDayStore.getState().cardOfDay,
+        random: Math.random,
+      });
+      if (!resolved.reused) {
+        useDayStore.getState().rememberDay({ date: resolved.date, cardId: resolved.cardId });
+      }
+      set({
+        session: {
+          scheme: "day",
+          cards: [{ cardId: resolved.cardId, position: "day" }],
+          stage: "layout",
+          emitted: false,
+        },
+      });
+      return;
+    }
+    set({
+      session: { scheme: value, cards: [], stage: "question", emitted: false },
+    });
+  },
+  ask: (question) => {
+    const session = get().session;
+    const trimmed = question.trim();
+    if (!session || !SCHEMES[session.scheme].asksQuestion || trimmed.length === 0) {
+      return;
+    }
+    const positions = SCHEMES[session.scheme].positions;
+    const drawn = drawDistinct(cardIds, positions.length, Math.random);
+    set({
+      session: {
+        ...session,
+        question: trimmed,
+        cards: positions.map((position, index) => {
+          const cardId = drawn[index];
+          if (!cardId) {
+            throw new Error("The draw is shorter than the scheme");
+          }
+          return { cardId, position };
+        }),
+        stage: "layout",
+      },
+    });
+  },
+  openReading: () => {
+    const session = get().session;
+    if (!session || session.cards.length === 0 || session.emitted) {
+      return;
+    }
+    const today = localDateKey(new Date());
+    const alreadyReported = session.scheme === "day" && useDayStore.getState().reportedDay === today;
+    if (!alreadyReported) {
+      eventBus.emit("spread.completed", {
+        scheme: session.scheme,
+        question: session.question,
+        cards: session.cards,
+        completedAt: new Date().toISOString(),
+      });
+      if (session.scheme === "day") {
+        useDayStore.getState().markDayReported(today);
+      }
+    }
+    set({ session: { ...session, stage: "result", emitted: true } });
+  },
+}));
+
+export function cardFor(id: CardId) {
+  return getCard(id);
+}
