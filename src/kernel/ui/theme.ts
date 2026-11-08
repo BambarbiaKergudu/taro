@@ -6,6 +6,7 @@ export type Theme = {
   accent: string;
   onAccent: string;
   border: string;
+  danger: string;
 };
 
 const night: Theme = {
@@ -16,6 +17,7 @@ const night: Theme = {
   accent: "#C9B48A",
   onAccent: "#F7F4EE",
   border: "#3A4460",
+  danger: "#FF5C5C",
 };
 
 export function useTheme(): Theme {

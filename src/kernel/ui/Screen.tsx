@@ -3,32 +3,36 @@ import { type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView, type Edges } from "react-native-safe-area-context";
 
-import { useTheme } from "./theme";
+const sky = require("../../../assets/sky-stars.webp");
+const skyGradient = require("../../../assets/sky-gradient.svg");
 
-const sky = require("../../../assets/sky.webp");
+export const headerClearance = 48;
 
 type ScreenProps = {
   children: ReactNode;
   scroll?: boolean;
   bleedBottom?: boolean;
+  clearHeader?: boolean;
 };
 
-export function Screen({ children, scroll = false, bleedBottom = false }: ScreenProps) {
-  const theme = useTheme();
+export function Screen({ children, scroll = false, bleedBottom = false, clearHeader = true }: ScreenProps) {
   const edges: Edges = bleedBottom ? ["top", "left", "right"] : ["top", "left", "right", "bottom"];
   return (
-    <SafeAreaView edges={edges} style={[styles.safe, { backgroundColor: theme.background }]}>
-      <Image source={sky} contentFit="cover" style={StyleSheet.absoluteFill} />
+    <SafeAreaView edges={edges} style={styles.safe}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Image source={skyGradient} contentFit="fill" style={StyleSheet.absoluteFill} />
+        <Image source={sky} contentFit="cover" style={StyleSheet.absoluteFill} />
+      </View>
       {scroll ? (
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, clearHeader ? styles.underHeader : null]}
           keyboardShouldPersistTaps="handled"
         >
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.content, styles.fill]}>{children}</View>
+        <View style={[styles.content, styles.fill, clearHeader ? styles.underHeader : null]}>{children}</View>
       )}
     </SafeAreaView>
   );
@@ -37,6 +41,7 @@ export function Screen({ children, scroll = false, bleedBottom = false }: Screen
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
+    backgroundColor: "#2A4066",
   },
   scroll: {
     flex: 1,
@@ -48,5 +53,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 0,
+  },
+  underHeader: {
+    paddingTop: headerClearance,
   },
 });

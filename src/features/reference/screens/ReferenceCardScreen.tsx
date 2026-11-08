@@ -13,9 +13,7 @@ export function ReferenceCardScreen({ cardId }: { cardId: string }) {
 
   if (!isCardId(cardId)) {
     return (
-      <Screen>
-        <Text size="title">{t("nav.reference")}</Text>
-      </Screen>
+      <Screen>{null}</Screen>
     );
   }
 

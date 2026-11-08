@@ -30,7 +30,6 @@ export function ReferenceScreen() {
           setOpen((current) => ({ ...current, [key]: !current[key] }));
         }}
         keyExtractor={(card) => card.id}
-        header={<Text size="title">{t("nav.reference")}</Text>}
         onPressItem={(card) => router.push(`/reference/${card.id}`)}
         renderItem={(card: Card) => (
           <View style={{ gap: 6 }}>

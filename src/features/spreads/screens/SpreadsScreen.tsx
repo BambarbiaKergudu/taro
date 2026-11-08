@@ -19,10 +19,10 @@ const iconSource = {
 } as const;
 
 const iconSize = {
-  day: { width: 22, height: 32 },
-  yesNo: { width: 34, height: 32 },
-  three: { width: 32, height: 34 },
-  question: { width: 22, height: 32 },
+  day: { width: 72, height: 72 },
+  yesNo: { width: 72, height: 72 },
+  three: { width: 72, height: 72 },
+  question: { width: 72, height: 72 },
 } as const;
 
 const titleKey = {
@@ -32,7 +32,7 @@ const titleKey = {
   question: "spread.question.title",
 } as const;
 
-const ICON = 64;
+const ICON = 72;
 const LABEL = 92;
 const LABEL_HEIGHT = 16;
 const ABOVE_NAV = 72;
@@ -66,7 +66,6 @@ export function SpreadsScreen() {
 
   return (
     <Screen>
-      <Text size="title">{t("nav.spreads")}</Text>
       <View
         style={styles.arc}
         onLayout={(event) => {
@@ -187,16 +186,12 @@ const styles = StyleSheet.create({
   },
   label: {
     width: LABEL,
-    marginTop: 4,
+    marginTop: 2,
     textAlign: "center",
   },
   icon: {
     width: ICON,
     height: ICON,
-    borderRadius: ICON / 2,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "#8E7B62",
     alignItems: "center",
     justifyContent: "center",
   },

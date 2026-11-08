@@ -2,7 +2,7 @@ import { Text as RNText, type TextProps as RNTextProps, StyleSheet } from "react
 
 import { useTheme } from "./theme";
 
-type Tone = "primary" | "muted" | "accent";
+type Tone = "primary" | "muted" | "accent" | "danger";
 type Size = "body" | "title" | "caption";
 
 type TextProps = RNTextProps & {
@@ -12,7 +12,8 @@ type TextProps = RNTextProps & {
 
 export function Text({ tone = "primary", size = "body", style, ...props }: TextProps) {
   const theme = useTheme();
-  const color = tone === "muted" ? theme.muted : tone === "accent" ? theme.accent : theme.text;
+  const color =
+    tone === "muted" ? theme.muted : tone === "accent" ? theme.accent : tone === "danger" ? theme.danger : theme.text;
   return <RNText {...props} style={[styles[size], { color }, style]} />;
 }
 

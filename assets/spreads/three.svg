@@ -1,5 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="34" viewBox="0 0 32 34" fill="none">
-  <rect x="10.5" y="0.5" width="11" height="15" rx="1" stroke="#8E7B62"/>
-  <rect x="0.5" y="18.5" width="11" height="15" rx="1" stroke="#8E7B62"/>
-  <rect x="20.5" y="18.5" width="11" height="15" rx="1" stroke="#8E7B62"/>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="&#208;&#162;&#209;&#128;&#208;&#184; &#208;&#186;&#208;&#176;&#209;&#128;&#209;&#130;&#209;&#139; / 32">
+<g id="Frame">
+<g id="left-card">
+<path id="Vector" d="M10.9234 6.41365L4.22926 8.46025C3.17295 8.7832 2.57845 9.9013 2.90139 10.9576L7.57934 26.2585C7.90229 27.3148 9.02039 27.9093 10.0767 27.5863L16.7708 25.5397C17.8271 25.2168 18.4216 24.0987 18.0987 23.0424L13.4207 7.74152C13.0978 6.68521 11.9797 6.09071 10.9234 6.41365Z" fill="url(#paint0_linear_0_1)"/>
+<path id="&#208;&#151;&#208;&#178;&#208;&#181;&#208;&#183;&#208;&#180;&#208;&#176; / &#208;&#159;&#209;&#128;&#208;&#190;&#209;&#136;&#208;&#187;&#208;&#190;&#208;&#181;" d="M9.10171 12.4264C10.2571 14.6192 11.7488 15.8302 13.5768 16.0593C12.1895 17.2715 11.6299 19.1096 11.8983 21.5736C10.7429 19.3808 9.25124 18.1698 7.4232 17.9407C8.81056 16.7285 9.37007 14.8904 9.10171 12.4264Z" fill="url(#paint1_linear_0_1)" stroke="white" stroke-width="0.652174" stroke-linejoin="round"/>
+</g>
+<g id="right-card">
+<path id="Vector_2" d="M27.7708 8.46025L21.0767 6.41365C20.0204 6.09071 18.9023 6.68521 18.5793 7.74152L13.9014 23.0424C13.5784 24.0987 14.1729 25.2168 15.2292 25.5397L21.9234 27.5863C22.9797 27.9093 24.0978 27.3148 24.4207 26.2585L29.0987 10.9576C29.4216 9.9013 28.8271 8.7832 27.7708 8.46025Z" fill="url(#paint2_linear_0_1)"/>
+<path id="&#208;&#151;&#208;&#178;&#208;&#181;&#208;&#183;&#208;&#180;&#208;&#176; / &#208;&#145;&#209;&#131;&#208;&#180;&#209;&#131;&#209;&#137;&#208;&#181;&#208;&#181;" d="M22.8983 12.4264C22.63 14.8904 23.1895 16.7285 24.5768 17.9407C22.7488 18.1698 21.2571 19.3808 20.1017 21.5736C20.3701 19.1096 19.8106 17.2715 18.4232 16.0593C20.2513 15.8302 21.743 14.6192 22.8983 12.4264Z" fill="url(#paint3_linear_0_1)" stroke="white" stroke-width="0.652174" stroke-linejoin="round"/>
+</g>
+<g id="front-card">
+<path id="Vector_3" d="M20 4.5H12C10.8954 4.5 10 5.39543 10 6.5V25.5C10 26.6046 10.8954 27.5 12 27.5H20C21.1046 27.5 22 26.6046 22 25.5V6.5C22 5.39543 21.1046 4.5 20 4.5Z" fill="url(#paint4_linear_0_1)"/>
+<path id="Vector_4" d="M16 10.5C16.5334 13.3 17.7667 15.1333 19.7 16C17.7667 16.8667 16.5334 18.7 16 21.5C15.4667 18.7 14.2334 16.8667 12.3 16C14.2334 15.1333 15.4667 13.3 16 10.5Z" fill="url(#paint5_linear_0_1)" stroke="white" stroke-width="0.75" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_1" x1="2.31665" y1="9.045" x2="8.16408" y2="28.1711" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="#71C5F2"/>
+</linearGradient>
+<linearGradient id="paint1_linear_0_1" x1="6.0249" y1="13.367" x2="8.8215" y2="22.5143" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFD16B"/>
+<stop offset="0.48" stop-color="#FFE5A1"/>
+<stop offset="1" stop-color="white"/>
+</linearGradient>
+<linearGradient id="paint2_linear_0_1" x1="19.1641" y1="5.82891" x2="13.3166" y2="24.955" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="#71C5F2"/>
+</linearGradient>
+<linearGradient id="paint3_linear_0_1" x1="19.8215" y1="11.4857" x2="17.0249" y2="20.633" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFD16B"/>
+<stop offset="0.48" stop-color="#FFE5A1"/>
+<stop offset="1" stop-color="white"/>
+</linearGradient>
+<linearGradient id="paint4_linear_0_1" x1="10" y1="4.5" x2="10" y2="27.5" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="#71C5F2"/>
+</linearGradient>
+<linearGradient id="paint5_linear_0_1" x1="12.3" y1="10.5" x2="12.3" y2="21.5" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFD16B"/>
+<stop offset="0.48" stop-color="#FFE5A1"/>
+<stop offset="1" stop-color="white"/>
+</linearGradient>
+</defs>
 </svg>
