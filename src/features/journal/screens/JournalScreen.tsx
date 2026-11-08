@@ -10,7 +10,7 @@ import { useProfileStore } from "@/kernel/profile/store";
 import { Button, CardImage, Screen, Text } from "@/kernel/ui";
 
 import { useJournalStore } from "../data/store";
-import { repeatingCards } from "../rules/entries";
+import { repeatingCards, visibleEntries } from "../rules/entries";
 
 const titleKey = {
   day: "spread.day.title",
@@ -23,7 +23,7 @@ export function JournalScreen() {
   const t = useT();
   const locale = useProfileStore((state) => state.locale);
   const deckId = useProfileStore((state) => state.deckId);
-  const entries = useJournalStore((state) => state.entries);
+  const entries = visibleEntries(useJournalStore((state) => state.entries));
   const [page, setPage] = useState<"entries" | "repeats">("entries");
   const repeats = repeatingCards(entries);
   const insets = useSafeAreaInsets();
@@ -31,7 +31,6 @@ export function JournalScreen() {
   return (
     <Screen bleedBottom>
       <View style={styles.tabs}>
-        <Text size="title">{t("nav.journal")}</Text>
         <View style={styles.row}>
           <Button
             label={t("journal.pastReadings")}

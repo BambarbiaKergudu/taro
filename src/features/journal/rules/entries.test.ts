@@ -1,4 +1,4 @@
-import { cardAppearances, repeatingCards, shouldSave, withoutEntry, type JournalEntry } from "./entries";
+import { cardAppearances, markDeleted, repeatingCards, shouldSave, type JournalEntry } from "./entries";
 
 const day = (hour: number, id: string): JournalEntry => ({
   id,
@@ -62,7 +62,9 @@ describe("journal rules", () => {
     ]);
   });
 
-  it("removes one entry", () => {
-    expect(withoutEntry([day(9, "keep"), day(10, "drop")], "drop").map((entry) => entry.id)).toEqual(["keep"]);
+  it("marks one entry deleted", () => {
+    const marked = markDeleted([day(9, "keep"), day(10, "drop")], "drop", "2026-11-05T00:00:00.000Z");
+    expect(marked.find((entry) => entry.id === "drop")?.deletedAt).toBe("2026-11-05T00:00:00.000Z");
+    expect(marked.find((entry) => entry.id === "keep")?.deletedAt).toBeUndefined();
   });
 });

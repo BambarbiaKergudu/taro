@@ -2,6 +2,7 @@ import { type SpreadCompleted } from "@/kernel/events/bus";
 
 export type JournalEntry = SpreadCompleted & {
   id: string;
+  deletedAt?: string;
 };
 
 export function localDateKey(date: Date): string {
@@ -31,6 +32,9 @@ export type CardAppearance = {
 export function cardAppearances(entries: readonly JournalEntry[], cardId: string): CardAppearance[] {
   const found: CardAppearance[] = [];
   for (const entry of entries) {
+    if (entry.deletedAt) {
+      continue;
+    }
     for (const card of entry.cards) {
       if (card.cardId !== cardId) {
         continue;
@@ -50,6 +54,9 @@ export function cardAppearances(entries: readonly JournalEntry[], cardId: string
 export function repeatingCards(entries: readonly JournalEntry[]): { cardId: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const entry of entries) {
+    if (entry.deletedAt) {
+      continue;
+    }
     for (const cardId of new Set(entry.cards.map((card) => card.cardId))) {
       counts.set(cardId, (counts.get(cardId) ?? 0) + 1);
     }
@@ -60,6 +67,10 @@ export function repeatingCards(entries: readonly JournalEntry[]): { cardId: stri
     .sort((left, right) => right.count - left.count || left.cardId.localeCompare(right.cardId));
 }
 
-export function withoutEntry(entries: readonly JournalEntry[], id: string): JournalEntry[] {
-  return entries.filter((entry) => entry.id !== id);
+export function visibleEntries(entries: readonly JournalEntry[]): JournalEntry[] {
+  return entries.filter((entry) => !entry.deletedAt);
+}
+
+export function markDeleted(entries: readonly JournalEntry[], id: string, deletedAt: string): JournalEntry[] {
+  return entries.map((entry) => (entry.id === id ? { ...entry, deletedAt } : entry));
 }

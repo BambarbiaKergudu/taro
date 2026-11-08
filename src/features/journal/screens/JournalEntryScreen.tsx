@@ -37,14 +37,12 @@ export function JournalEntryScreen({ entryId }: { entryId: string }) {
   const t = useT();
   const locale = useProfileStore((state) => state.locale);
   const deckId = useProfileStore((state) => state.deckId);
-  const entry = useJournalStore((state) => state.entries.find((item) => item.id === entryId));
+  const entry = useJournalStore((state) => state.entries.find((item) => item.id === entryId && !item.deletedAt));
   const remove = useJournalStore((state) => state.remove);
 
   if (!entry) {
     return (
-      <Screen>
-        <Text size="title">{t("nav.journal")}</Text>
-      </Screen>
+      <Screen>{null}</Screen>
     );
   }
 
@@ -66,7 +64,20 @@ export function JournalEntryScreen({ entryId }: { entryId: string }) {
               </View>
               <Text>{card ? card.name[locale] : cardId}</Text>
               <CardImage deckId={deckId} cardId={cardId} style={{ width: "70%" }} />
-              {card ? <Text>{card.readings[drawn.position as PositionId][locale]}</Text> : null}
+              {drawn.shortText && drawn.fullText ? (
+                <View style={{ gap: 8 }}>
+                  <Text size="caption" tone="muted">
+                    {t("spread.day.short")}
+                  </Text>
+                  <Text>{drawn.shortText}</Text>
+                  <Text size="caption" tone="muted">
+                    {t("spread.day.full")}
+                  </Text>
+                  <Text>{drawn.fullText}</Text>
+                </View>
+              ) : card ? (
+                <Text>{card.readings[drawn.position as PositionId][locale]}</Text>
+              ) : null}
             </View>
           );
         })}

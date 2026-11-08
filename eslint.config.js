@@ -2,7 +2,7 @@ const { defineConfig } = require("eslint/config");
 const expoConfig = require("eslint-config-expo/flat");
 const boundaries = require("eslint-plugin-boundaries");
 
-const features = ["spreads", "reference", "journal"];
+const features = ["spreads", "reference", "journal", "account"];
 
 module.exports = defineConfig([
   expoConfig,

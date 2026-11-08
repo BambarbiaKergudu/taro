@@ -8,7 +8,7 @@ import { useProfileStore } from "@/kernel/profile/store";
 import { Button, CardImage, Screen, Text } from "@/kernel/ui";
 
 import { useJournalStore } from "../data/store";
-import { cardAppearances } from "../rules/entries";
+import { cardAppearances, visibleEntries } from "../rules/entries";
 
 const titleKey = {
   day: "spread.day.title",
@@ -32,7 +32,7 @@ export function JournalRepeatScreen({ cardId }: { cardId: string }) {
   const t = useT();
   const locale = useProfileStore((state) => state.locale);
   const deckId = useProfileStore((state) => state.deckId);
-  const entries = useJournalStore((state) => state.entries);
+  const entries = visibleEntries(useJournalStore((state) => state.entries));
   const appearances = cardAppearances(entries, cardId);
   const card = isCardId(cardId) ? getCard(cardId) : null;
 
