@@ -1,4 +1,4 @@
-import { useNavigation } from "expo-router";
+import { router, useNavigation } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -17,8 +17,10 @@ import { useT } from "@/kernel/i18n/useT";
 import { useProfileStore } from "@/kernel/profile/store";
 import { Button, CardImage, FlipCard, Screen, Text, TextField, useTheme } from "@/kernel/ui";
 
+import { refreshDayReading, useDayReadingStatus } from "../data/daySync";
 import { cardFor, useDayStore, useSessionStore } from "../data/store";
 import { localDateKey } from "../rules/day";
+import { dayProfileReady } from "../rules/personalDay";
 import { isSchemeId } from "../rules/schemes";
 
 const titleKey = {
@@ -55,12 +57,20 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   const openReading = useSessionStore((state) => state.openReading);
   const openedOn = useDayStore((state) => state.openedOn);
   const seenOn = useDayStore((state) => state.seenOn);
+  const dayReading = useDayStore((state) => state.reading);
+  const readingStatus = useDayReadingStatus((state) => state.status);
+  const profileName = useProfileStore((state) => state.name);
+  const profileGender = useProfileStore((state) => state.gender);
+  const birthYear = useProfileStore((state) => state.birthYear);
+  const birthMonth = useProfileStore((state) => state.birthMonth);
+  const birthDay = useProfileStore((state) => state.birthDay);
   const markDayOpened = useDayStore((state) => state.markDayOpened);
   const markDaySeen = useDayStore((state) => state.markDaySeen);
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [dayStoreReady, setDayStoreReady] = useState(() => useDayStore.persist.hasHydrated());
+  const [profileReady, setProfileReady] = useState(() => useProfileStore.persist.hasHydrated());
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const insets = useSafeAreaInsets();
   const keyboardLift = useSharedValue(0);
@@ -78,6 +88,21 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   const cardFrames = useRef<Record<string, { x: number; y: number; width: number; height: number }>>({});
   const today = localDateKey(new Date());
   const dayRevealed = openedOn === today;
+  const profileFilled = dayProfileReady({
+    name: profileName,
+    gender: profileGender,
+    birthYear,
+    birthMonth,
+    birthDay,
+    birthHour: null,
+    birthMinute: null,
+    latitude: null,
+    longitude: null,
+  });
+  const todayReading =
+    dayReading && dayReading.date === today && session?.cards.some((card) => card.cardId === dayReading.cardId)
+      ? dayReading
+      : null;
   const layoutKey = session ? `${session.scheme}:${session.cards.map((card) => card.cardId).join(",")}` : "";
   if (opened.key !== layoutKey) {
     setOpened({ key: layoutKey, positions: [] });
@@ -86,10 +111,17 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   const openPositions = opened.key === layoutKey ? opened.positions : [];
 
   useEffect(() => {
-    if (useDayStore.persist.hasHydrated()) {
-      return;
-    }
-    return useDayStore.persist.onFinishHydration(() => setDayStoreReady(true));
+    const stops = [
+      useDayStore.persist.hasHydrated() ? undefined : useDayStore.persist.onFinishHydration(() => setDayStoreReady(true)),
+      useProfileStore.persist.hasHydrated()
+        ? undefined
+        : useProfileStore.persist.onFinishHydration(() => setProfileReady(true)),
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop?.();
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -101,11 +133,14 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   }, []);
 
   useEffect(() => {
-    if (scheme === "day" && !useDayStore.persist.hasHydrated()) {
-      return useDayStore.persist.onFinishHydration(() => begin(scheme));
+    if (scheme === "day" && (!dayStoreReady || !profileReady || !profileFilled)) {
+      return;
     }
     begin(scheme);
-  }, [begin, scheme]);
+    if (scheme === "day") {
+      refreshDayReading();
+    }
+  }, [begin, scheme, dayStoreReady, profileReady, profileFilled]);
 
   useEffect(() => {
     if (!dayStoreReady || scheme !== "day" || seenOn === today) {
@@ -137,7 +172,7 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   const keyboardStyle = useAnimatedStyle(() => ({
     paddingBottom: keyboardLift.value,
   }));
-  const showDayLoader = dayStoreReady && scheme === "day" && seenOn !== today;
+  const showDayLoader = dayStoreReady && profileReady && profileFilled && scheme === "day" && seenOn !== today;
   const theme = useTheme();
   const navigation = useNavigation() as unknown as {
     setOptions: (options: { gestureEnabled: boolean }) => void;
@@ -246,11 +281,21 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
     </View>
   );
 
-  if (!isSchemeId(scheme) || !session || session.scheme !== scheme) {
+  if (scheme === "day" && dayStoreReady && profileReady && !profileFilled) {
     return cover(
       <Screen>
-        <Text size="title">{t("nav.spreads")}</Text>
+        <View style={{ gap: 16 }}>
+          <Text size="title">{t("spread.day.title")}</Text>
+          <Text>{t("spread.day.profile")}</Text>
+          <Button label={t("account.title")} variant="gradient" onPress={() => router.push("/account")} />
+        </View>
       </Screen>,
+    );
+  }
+
+  if (!isSchemeId(scheme) || !session || session.scheme !== scheme) {
+    return cover(
+      <Screen>{null}</Screen>,
     );
   }
 
@@ -398,10 +443,23 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
                       {t(positionKey[drawn.position])}
                     </Text>
                   )}
+                  {session.scheme === "day" && todayReading && (dayRevealed || openPositions.includes(drawn.position)) ? (
+                    <View style={{ gap: 4 }}>
+                      <Text size="caption" tone="muted">
+                        {t("spread.day.short")}
+                      </Text>
+                      <Text>{todayReading.shortText}</Text>
+                    </View>
+                  ) : null}
                 </View>
               ))}
             </View>
-            {allOpen ? <Button label={t("spread.reading")} variant="gradient" onPress={openReading} /> : null}
+            {allOpen && (session.scheme !== "day" || todayReading) ? (
+              <Button label={t("spread.reading")} variant="gradient" onPress={openReading} />
+            ) : null}
+            {session.scheme === "day" && allOpen && !todayReading ? (
+              <DayReadingNotice status={readingStatus} onRetry={refreshDayReading} />
+            ) : null}
           </View>
         ) : null}
         {session.stage === "result" ? (
@@ -416,7 +474,20 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
                   </View>
                   <Text>{card.name[locale]}</Text>
                   <CardImage deckId={deckId} cardId={card.id} style={{ width: "70%", alignSelf: "center" }} />
-                  <Text>{card.readings[drawn.position][locale]}</Text>
+                  {session.scheme === "day" && todayReading ? (
+                    <View style={{ gap: 8 }}>
+                      <Text size="caption" tone="muted">
+                        {t("spread.day.short")}
+                      </Text>
+                      <Text>{todayReading.shortText}</Text>
+                      <Text size="caption" tone="muted">
+                        {t("spread.day.full")}
+                      </Text>
+                      <Text>{todayReading.fullText}</Text>
+                    </View>
+                  ) : (
+                    <Text>{card.readings[drawn.position][locale]}</Text>
+                  )}
                 </View>
               );
             })}
@@ -425,6 +496,33 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
       </View>
     </Screen>,
     );
+}
+
+function DayReadingNotice({
+  status,
+  onRetry,
+}: {
+  status: "idle" | "loading" | "ready" | "error" | "signedOut";
+  onRetry: () => void;
+}) {
+  const t = useT();
+  if (status === "signedOut") {
+    return (
+      <View style={{ gap: 12 }}>
+        <Text>{t("spread.day.signIn")}</Text>
+        <Button label={t("account.signIn")} variant="gradient" onPress={() => router.push("/account")} />
+      </View>
+    );
+  }
+  if (status === "error") {
+    return (
+      <View style={{ gap: 12 }}>
+        <Text>{t("spread.day.failed")}</Text>
+        <Button label={t("spread.day.retry")} variant="gradient" onPress={onRetry} />
+      </View>
+    );
+  }
+  return <Text tone="muted">{t("spread.day.preparing")}</Text>;
 }
 
 const diagonalPlace = [

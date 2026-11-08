@@ -2,10 +2,12 @@ import { create } from "zustand";
 
 import { cards, getCard, type CardId, type PositionId } from "@/kernel/catalog";
 import { eventBus } from "@/kernel/events/bus";
+import { useProfileStore } from "@/kernel/profile/store";
 import { createPersistedStore, persistKey } from "@/kernel/store/createSlice";
 
 import { localDateKey, resolveCardOfDay } from "../rules/day";
 import { drawDistinct } from "../rules/draw";
+import { dayProfileReady, personalCardId } from "../rules/personalDay";
 import { isSchemeId, SCHEMES, type SchemeId } from "../rules/schemes";
 
 export type DrawnCard = { cardId: CardId; position: PositionId };
@@ -18,12 +20,16 @@ type Session = {
   emitted: boolean;
 };
 
+export type DayReading = { date: string; cardId: CardId; shortText: string; fullText: string };
+
 type DayState = {
   cardOfDay: { date: string; cardId: CardId } | null;
+  reading: DayReading | null;
   reportedDay: string | null;
   openedOn: string | null;
   seenOn: string | null;
   rememberDay: (value: { date: string; cardId: CardId }) => void;
+  rememberReading: (value: DayReading) => void;
   markDayReported: (date: string) => void;
   markDayOpened: (date: string) => void;
   markDaySeen: (date: string) => void;
@@ -40,10 +46,12 @@ const cardIds = cards.map((card) => card.id);
 
 export const useDayStore = createPersistedStore<DayState>(persistKey("spreads", "day"), (set) => ({
   cardOfDay: null,
+  reading: null,
   reportedDay: null,
   openedOn: null,
   seenOn: null,
   rememberDay: (cardOfDay) => set({ cardOfDay }),
+  rememberReading: (reading) => set({ reading }),
   markDayReported: (reportedDay) => set({ reportedDay }),
   markDayOpened: (openedOn) => set({ openedOn }),
   markDaySeen: (seenOn) => set({ seenOn }),
@@ -58,11 +66,16 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     }
     if (value === "day") {
       const today = localDateKey(new Date());
+      const profile = useProfileStore.getState();
+      if (!dayProfileReady(profile)) {
+        set({ session: null });
+        return;
+      }
       const resolved = resolveCardOfDay({
         ids: cardIds,
         today,
         stored: useDayStore.getState().cardOfDay,
-        random: Math.random,
+        pick: (ids) => personalCardId(ids, profile, today),
       });
       if (!resolved.reused) {
         useDayStore.getState().rememberDay({ date: resolved.date, cardId: resolved.cardId });
@@ -110,12 +123,21 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       return;
     }
     const today = localDateKey(new Date());
+    const reading = useDayStore.getState().reading;
+    const dayReading = session.scheme === "day" && reading?.date === today ? reading : null;
+    if (session.scheme === "day" && !dayReading) {
+      return;
+    }
     const alreadyReported = session.scheme === "day" && useDayStore.getState().reportedDay === today;
     if (!alreadyReported) {
       eventBus.emit("spread.completed", {
         scheme: session.scheme,
         question: session.question,
-        cards: session.cards,
+        cards: session.cards.map((card) =>
+          dayReading && card.cardId === dayReading.cardId
+            ? { ...card, shortText: dayReading.shortText, fullText: dayReading.fullText }
+            : card,
+        ),
         completedAt: new Date().toISOString(),
       });
       if (session.scheme === "day") {

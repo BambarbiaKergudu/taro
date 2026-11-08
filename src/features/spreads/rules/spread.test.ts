@@ -11,24 +11,24 @@ describe("spread rules", () => {
   });
 
   it("keeps the card of the day for the same local date", () => {
-    const random = jest.fn(() => 0);
+    const pick = jest.fn(() => "major-01-magician" as const);
     const stored = { date: "2026-11-04", cardId: "major-00-fool" as const };
     const resolved = resolveCardOfDay({
       ids: ["major-00-fool", "major-01-magician"],
       today: "2026-11-04",
       stored,
-      random,
+      pick,
     });
     expect(resolved).toEqual({ date: "2026-11-04", cardId: "major-00-fool", reused: true });
-    expect(random).not.toHaveBeenCalled();
+    expect(pick).not.toHaveBeenCalled();
   });
 
-  it("draws a new card of the day on the next local date", () => {
+  it("uses the personal card on the next local date", () => {
     const resolved = resolveCardOfDay({
       ids: ["major-00-fool", "major-01-magician"],
       today: "2026-11-05",
       stored: { date: "2026-11-04", cardId: "major-00-fool" },
-      random: () => 0.9,
+      pick: () => "major-01-magician",
     });
     expect(resolved).toEqual({ date: "2026-11-05", cardId: "major-01-magician", reused: false });
   });
