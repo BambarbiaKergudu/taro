@@ -2,10 +2,6 @@ import { canSendCode, normalizeEmail } from "./credentials";
 
 const monthLength = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-export function canEditPreciseBirth(signedIn: boolean): boolean {
-  return signedIn;
-}
-
 function isLeap(year: number): boolean {
   return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }

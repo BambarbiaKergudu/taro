@@ -1,5 +1,4 @@
 import {
-  canEditPreciseBirth,
   coordinateDraft,
   daysInMonth,
   parseDay,
@@ -13,11 +12,6 @@ import {
 } from "./profile";
 
 describe("profile fields", () => {
-  it("keeps hour, minute and place closed until sign-in", () => {
-    expect(canEditPreciseBirth(false)).toBe(false);
-    expect(canEditPreciseBirth(true)).toBe(true);
-  });
-
   it("accepts a full birth date and rejects 29 February in a common year", () => {
     expect(parseYear("1994", 2026)).toBe(1994);
     expect(parseYear("1899", 2026)).toBeNull();

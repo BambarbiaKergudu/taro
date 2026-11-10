@@ -10,7 +10,6 @@ import { Button, Text, TextField, useTheme } from "@/kernel/ui";
 import { useAccountStore } from "../data/store";
 
 import {
-  canEditPreciseBirth,
   coordinateDraft,
   daysInMonth,
   parseDay,
@@ -57,7 +56,7 @@ const errorKey = {
   longitude: "account.invalidLongitude",
 } as const satisfies Record<ProfileField, DictionaryKey>;
 
-export function ProfileForm({ signedIn }: { signedIn: boolean }) {
+export function ProfileForm() {
   const t = useT();
   const profile = useProfileStore.getState();
   const setName = useProfileStore((state) => state.setName);
@@ -89,7 +88,7 @@ export function ProfileForm({ signedIn }: { signedIn: boolean }) {
   const allowLeave = useRef(false);
   const theme = useTheme();
   const navigation = useNavigation();
-  const precise = canEditPreciseBirth(signedIn);
+  const precise = true;
   const nowYear = new Date().getFullYear();
   const years = Array.from({ length: nowYear - 1899 }, (_, index) => {
     const value = String(nowYear - index);
@@ -268,7 +267,6 @@ export function ProfileForm({ signedIn }: { signedIn: boolean }) {
             placeholder={t("account.hour")}
             value={hour}
             options={hours}
-            disabled={!precise}
             onChange={(value) => change("hour", () => setHour(value))}
             style={[styles.part, errors.includes("hour") ? { borderColor: theme.danger } : null]}
           />
@@ -276,12 +274,10 @@ export function ProfileForm({ signedIn }: { signedIn: boolean }) {
             placeholder={t("account.minute")}
             value={minute}
             options={minutes}
-            disabled={!precise}
             onChange={(value) => change("minute", () => setMinute(value))}
             style={[styles.part, errors.includes("minute") ? { borderColor: theme.danger } : null]}
           />
         </View>
-        {!precise ? <Text tone="muted">{t("account.locked")}</Text> : null}
         {errors.includes("hour") ? <Text tone="danger">{t(errorKey.hour)}</Text> : null}
         {errors.includes("minute") ? <Text tone="danger">{t(errorKey.minute)}</Text> : null}
       </View>
@@ -298,13 +294,11 @@ export function ProfileForm({ signedIn }: { signedIn: boolean }) {
           value={latitude}
           onChangeText={(value) => change("latitude", () => setLatitudeText(coordinateDraft(value)))}
           placeholder={t("account.latitude")}
-          editable={precise}
           keyboardType="numbers-and-punctuation"
           autoCapitalize="none"
           style={errors.includes("latitude") ? { borderColor: theme.danger } : undefined}
         />
       </Field>
-      {!precise ? <Text tone="muted">{t("account.locked")}</Text> : null}
       <Field
         error={
           errors.includes("longitude")
@@ -318,14 +312,12 @@ export function ProfileForm({ signedIn }: { signedIn: boolean }) {
           value={longitude}
           onChangeText={(value) => change("longitude", () => setLongitudeText(coordinateDraft(value)))}
           placeholder={t("account.longitude")}
-          editable={precise}
           keyboardType="numbers-and-punctuation"
           autoCapitalize="none"
           style={errors.includes("longitude") ? { borderColor: theme.danger } : undefined}
         />
       </Field>
-      {!precise ? <Text tone="muted">{t("account.locked")}</Text> : null}
-      {precise ? <Text tone="muted">{t("account.coordinatesHint")}</Text> : null}
+      <Text tone="muted">{t("account.coordinatesHint")}</Text>
       <Button label={t("account.save")} variant="gradient" disabled={saving} onPress={() => void save()} />
       {failed ? <Text tone="danger">{t("account.failed")}</Text> : null}
       <Modal visible={saving} transparent animationType="fade" onRequestClose={() => undefined}>

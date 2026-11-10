@@ -85,6 +85,7 @@ export const dictionary = {
   "account.sendCode": { ru: "Получить код", en: "Send code" },
   "account.signIn": { ru: "Войти", en: "Sign in" },
   "account.signOut": { ru: "Выйти", en: "Sign out" },
+  "account.signOutAsk": { ru: "Выйти из аккаунта?", en: "Sign out?" },
   "account.sent": { ru: "Код отправлен на почту", en: "The code was sent to your email" },
   "account.missingServer": { ru: "Сервер аккаунта ещё не подключён", en: "The account server is not connected yet" },
   "account.failed": { ru: "Не удалось войти. Попробуйте ещё раз", en: "Could not sign in. Try again" },
@@ -127,7 +128,6 @@ export const dictionary = {
   "account.needLongitude": { ru: "Введите долготу", en: "Enter a longitude" },
   "account.invalidLatitude": { ru: "Широта от −90 до 90", en: "Latitude from −90 to 90" },
   "account.invalidLongitude": { ru: "Долгота от −180 до 180", en: "Longitude from −180 to 180" },
-  "account.locked": { ru: "доступно после регистрации", en: "available after registration" },
   "account.coordinatesHint": {
     ru: "Чем больше знаков после запятой, тем лучше",
     en: "More decimal places are better",
