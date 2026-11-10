@@ -76,6 +76,7 @@ export const dictionary = {
   "spread.questionLimit": { ru: "Не больше 100 символов", en: "Up to 100 characters" },
   "common.today": { ru: "Сегодня", en: "Today" },
   "spread.ask": { ru: "Спросить", en: "Ask" },
+  "spread.anotherQuestion": { ru: "Задать другой вопрос", en: "Ask another question" },
   "spread.reading": { ru: "Толкование", en: "Reading" },
   "spread.flip": { ru: "Коснитесь карты, чтобы открыть", en: "Tap a card to open it" },
 

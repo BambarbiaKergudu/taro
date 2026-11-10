@@ -21,6 +21,7 @@ import { refreshDayReading, useDayReadingStatus } from "../data/daySync";
 import { loadQuestionReading, useQuestionReadingStatus } from "../data/questionReading";
 import { loadThreeReading, useThreeReadingStatus } from "../data/threeReading";
 import { loadYesNoReading, useYesNoReadingStatus } from "../data/yesNoReading";
+import { useSavedSpreads } from "../data/pendingSpread";
 import { cardFor, useDayStore, useSessionStore } from "../data/store";
 import { localDateKey } from "../rules/day";
 import { dayProfileReady } from "../rules/personalDay";
@@ -58,6 +59,8 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   const begin = useSessionStore((state) => state.begin);
   const ask = useSessionStore((state) => state.ask);
   const openReading = useSessionStore((state) => state.openReading);
+  const askAnother = useSessionStore((state) => state.askAnother);
+  const reveal = useSessionStore((state) => state.reveal);
   const openedOn = useDayStore((state) => state.openedOn);
   const seenOn = useDayStore((state) => state.seenOn);
   const dayReading = useDayStore((state) => state.reading);
@@ -111,7 +114,10 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
       : null;
   const layoutKey = session ? `${session.scheme}:${session.cards.map((card) => card.cardId).join(",")}` : "";
   if (opened.key !== layoutKey) {
-    setOpened({ key: layoutKey, positions: [] });
+    setOpened({
+      key: layoutKey,
+      positions: session?.cards.filter((card) => card.opened).map((card) => card.position) ?? [],
+    });
     setExpanded(null);
   }
   const openPositions = opened.key === layoutKey ? opened.positions : [];
@@ -426,10 +432,12 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
                   deckId={deckId}
                   cardId={drawn.cardId}
                   onOpenPress={() => openCard(drawn.position)}
+                  startsOpen={Boolean(drawn.opened)}
                   onRevealedChange={(isOpen) => {
                     if (!isOpen) {
                       return;
                     }
+                    reveal(drawn.position);
                     setOpened((current) =>
                       current.positions.includes(drawn.position)
                         ? current
@@ -454,6 +462,7 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
           {session.scheme === "question" && allOpen && !questionReady ? (
             <DayReadingNotice status={questionStatus} onRetry={() => void loadQuestionReading()} />
           ) : null}
+          <AnotherQuestion onPress={askAnother} />
         </View>
       </Screen>,
     );
@@ -473,10 +482,13 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
                   <FlipCard
                     deckId={deckId}
                     cardId={drawn.cardId}
-                    startsOpen={session.scheme === "day" && dayRevealed}
+                    startsOpen={(session.scheme === "day" && dayRevealed) || Boolean(drawn.opened)}
                     onRevealedChange={(isOpen) => {
                       if (!isOpen) {
                         return;
+                      }
+                      if (session.scheme !== "day") {
+                        reveal(drawn.position);
                       }
                       setOpened((current) =>
                         current.positions.includes(drawn.position)
@@ -523,6 +535,7 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
             {session.scheme === "yesNo" && allOpen && !yesNoReady ? (
               <DayReadingNotice status={yesNoStatus} onRetry={() => void loadYesNoReading()} />
             ) : null}
+            {session.scheme === "yesNo" ? <AnotherQuestion onPress={askAnother} /> : null}
           </View>
         ) : null}
         {session.stage === "result" ? (
@@ -554,6 +567,9 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
                 </View>
               );
             })}
+            {session.scheme === "yesNo" || session.scheme === "three" || session.scheme === "question" ? (
+              <AnotherQuestion onPress={askAnother} />
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -599,6 +615,11 @@ function personalText(
   return null;
 }
 
+function AnotherQuestion({ onPress }: { onPress: () => void }) {
+  const t = useT();
+  return <Button label={t("spread.anotherQuestion")} variant="gradient" onPress={onPress} />;
+}
+
 function DayReadingNotice({
   status,
   onRetry,
@@ -611,7 +632,17 @@ function DayReadingNotice({
     return (
       <View style={{ gap: 12 }}>
         <Text>{t("spread.day.signIn")}</Text>
-        <Button label={t("account.signIn")} variant="gradient" onPress={() => router.push("/account")} />
+        <Button
+          label={t("account.signIn")}
+          variant="gradient"
+          onPress={() => {
+            const current = useSessionStore.getState().session;
+            if (current && (current.scheme === "yesNo" || current.scheme === "three" || current.scheme === "question")) {
+              useSavedSpreads.getState().markReturn(current.scheme);
+            }
+            router.push("/account");
+          }}
+        />
       </View>
     );
   }

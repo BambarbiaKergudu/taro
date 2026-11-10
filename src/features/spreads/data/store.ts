@@ -7,10 +7,17 @@ import { createPersistedStore, persistKey } from "@/kernel/store/createSlice";
 
 import { localDateKey, resolveCardOfDay } from "../rules/day";
 import { drawDistinct } from "../rules/draw";
+import { isSavedScheme, keepSpread, spreadForBegin, useSavedSpreads } from "./pendingSpread";
 import { dayProfileReady, personalCardId } from "../rules/personalDay";
 import { isSchemeId, SCHEMES, type SchemeId } from "../rules/schemes";
 
-export type DrawnCard = { cardId: CardId; position: PositionId; shortText?: string; fullText?: string };
+export type DrawnCard = {
+  cardId: CardId;
+  position: PositionId;
+  shortText?: string;
+  fullText?: string;
+  opened?: boolean;
+};
 
 type Session = {
   scheme: SchemeId;
@@ -39,6 +46,8 @@ type SessionState = {
   session: Session | null;
   begin: (scheme: string) => void;
   ask: (question: string) => void;
+  askAnother: () => void;
+  reveal: (position: PositionId) => void;
   openReading: () => void;
 };
 
@@ -90,6 +99,23 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       });
       return;
     }
+    const saved = spreadForBegin(value, get().session);
+    if (saved === "keep") {
+      return;
+    }
+    if (saved) {
+      const ready = saved.cards.every((card) => card.shortText && card.fullText);
+      set({
+        session: {
+          scheme: value,
+          question: saved.question,
+          cards: saved.cards,
+          stage: ready ? "result" : "layout",
+          emitted: ready,
+        },
+      });
+      return;
+    }
     set({
       session: { scheme: value, cards: [], stage: "question", emitted: false },
     });
@@ -114,6 +140,26 @@ export const useSessionStore = create<SessionState>((set, get) => ({
           return { cardId, position };
         }),
         stage: "layout",
+      },
+    });
+  },
+  askAnother: () => {
+    const session = get().session;
+    if (!session || !isSavedScheme(session.scheme)) {
+      return;
+    }
+    useSavedSpreads.getState().clear(session.scheme);
+    set({ session: { scheme: session.scheme, cards: [], stage: "question", emitted: false } });
+  },
+  reveal: (position) => {
+    const session = get().session;
+    if (!session || session.cards.every((card) => card.position !== position || card.opened)) {
+      return;
+    }
+    set({
+      session: {
+        ...session,
+        cards: session.cards.map((card) => (card.position === position ? { ...card, opened: true } : card)),
       },
     });
   },
@@ -157,3 +203,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 export function cardFor(id: CardId) {
   return getCard(id);
 }
+
+useSessionStore.subscribe((state) => {
+  keepSpread(state.session);
+});

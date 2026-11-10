@@ -335,7 +335,11 @@ export function ProfileForm() {
               variant="gradient"
               onPress={() => {
                 allowLeave.current = true;
-                router.replace("/");
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace("/");
+                }
               }}
             />
           </View>
