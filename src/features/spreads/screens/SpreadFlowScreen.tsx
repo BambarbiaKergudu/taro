@@ -18,6 +18,9 @@ import { useProfileStore } from "@/kernel/profile/store";
 import { Button, CardImage, FlipCard, Screen, Text, TextField, useTheme } from "@/kernel/ui";
 
 import { refreshDayReading, useDayReadingStatus } from "../data/daySync";
+import { loadQuestionReading, useQuestionReadingStatus } from "../data/questionReading";
+import { loadThreeReading, useThreeReadingStatus } from "../data/threeReading";
+import { loadYesNoReading, useYesNoReadingStatus } from "../data/yesNoReading";
 import { cardFor, useDayStore, useSessionStore } from "../data/store";
 import { localDateKey } from "../rules/day";
 import { dayProfileReady } from "../rules/personalDay";
@@ -59,6 +62,9 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   const seenOn = useDayStore((state) => state.seenOn);
   const dayReading = useDayStore((state) => state.reading);
   const readingStatus = useDayReadingStatus((state) => state.status);
+  const yesNoStatus = useYesNoReadingStatus((state) => state.status);
+  const threeStatus = useThreeReadingStatus((state) => state.status);
+  const questionStatus = useQuestionReadingStatus((state) => state.status);
   const profileName = useProfileStore((state) => state.name);
   const profileGender = useProfileStore((state) => state.gender);
   const birthYear = useProfileStore((state) => state.birthYear);
@@ -141,6 +147,51 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
       refreshDayReading();
     }
   }, [begin, scheme, dayStoreReady, profileReady, profileFilled]);
+
+  const yesNoCardId = session?.scheme === "yesNo" ? session.cards[0]?.cardId : undefined;
+  const yesNoQuestion = session?.scheme === "yesNo" ? session.question : undefined;
+  const yesNoReady = Boolean(session?.scheme === "yesNo" && session.cards[0]?.shortText && session.cards[0]?.fullText);
+
+  useEffect(() => {
+    if (!yesNoCardId || !yesNoQuestion || yesNoReady || yesNoStatus === "loading" || yesNoStatus === "error") {
+      return;
+    }
+    void loadYesNoReading();
+  }, [yesNoCardId, yesNoQuestion, yesNoReady, yesNoStatus]);
+
+  const threeKey =
+    session?.scheme === "three" ? session.cards.map((card) => `${card.position}:${card.cardId}`).join(",") : undefined;
+  const threeQuestion = session?.scheme === "three" ? session.question : undefined;
+  const threeReady = Boolean(
+    session?.scheme === "three" &&
+      session.cards.length === 3 &&
+      session.cards.every((card) => card.shortText && card.fullText),
+  );
+
+  useEffect(() => {
+    if (!threeKey || !threeQuestion || threeReady || threeStatus === "loading" || threeStatus === "error") {
+      return;
+    }
+    void loadThreeReading();
+  }, [threeKey, threeQuestion, threeReady, threeStatus]);
+
+  const questionKey =
+    session?.scheme === "question"
+      ? session.cards.map((card) => `${card.position}:${card.cardId}`).join(",")
+      : undefined;
+  const ownQuestion = session?.scheme === "question" ? session.question : undefined;
+  const questionReady = Boolean(
+    session?.scheme === "question" &&
+      session.cards.length === 3 &&
+      session.cards.every((card) => card.shortText && card.fullText),
+  );
+
+  useEffect(() => {
+    if (!questionKey || !ownQuestion || questionReady || questionStatus === "loading" || questionStatus === "error") {
+      return;
+    }
+    void loadQuestionReading();
+  }, [questionKey, ownQuestion, questionReady, questionStatus]);
 
   useEffect(() => {
     if (!dayStoreReady || scheme !== "day" || seenOn === today) {
@@ -394,7 +445,15 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
           ))}
         </View>
         <View style={styles.readingSlot}>
-          {allOpen ? <Button label={t("spread.reading")} variant="gradient" onPress={openReading} /> : null}
+          {allOpen && spreadReady(session.scheme, threeReady, questionReady) ? (
+            <Button label={t("spread.reading")} variant="gradient" onPress={openReading} />
+          ) : null}
+          {session.scheme === "three" && allOpen && !threeReady ? (
+            <DayReadingNotice status={threeStatus} onRetry={() => void loadThreeReading()} />
+          ) : null}
+          {session.scheme === "question" && allOpen && !questionReady ? (
+            <DayReadingNotice status={questionStatus} onRetry={() => void loadQuestionReading()} />
+          ) : null}
         </View>
       </Screen>,
     );
@@ -443,22 +502,26 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
                       {t(positionKey[drawn.position])}
                     </Text>
                   )}
-                  {session.scheme === "day" && todayReading && (dayRevealed || openPositions.includes(drawn.position)) ? (
+                  {personalText(session.scheme, drawn, todayReading) &&
+                  (session.scheme !== "day" || dayRevealed || openPositions.includes(drawn.position)) ? (
                     <View style={{ gap: 4 }}>
                       <Text size="caption" tone="muted">
                         {t("spread.day.short")}
                       </Text>
-                      <Text>{todayReading.shortText}</Text>
+                      <Text>{personalText(session.scheme, drawn, todayReading)?.shortText}</Text>
                     </View>
                   ) : null}
                 </View>
               ))}
             </View>
-            {allOpen && (session.scheme !== "day" || todayReading) ? (
+            {allOpen && readingReady(session.scheme, todayReading, yesNoReady) ? (
               <Button label={t("spread.reading")} variant="gradient" onPress={openReading} />
             ) : null}
             {session.scheme === "day" && allOpen && !todayReading ? (
               <DayReadingNotice status={readingStatus} onRetry={refreshDayReading} />
+            ) : null}
+            {session.scheme === "yesNo" && allOpen && !yesNoReady ? (
+              <DayReadingNotice status={yesNoStatus} onRetry={() => void loadYesNoReading()} />
             ) : null}
           </View>
         ) : null}
@@ -474,18 +537,18 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
                   </View>
                   <Text>{card.name[locale]}</Text>
                   <CardImage deckId={deckId} cardId={card.id} style={{ width: "70%", alignSelf: "center" }} />
-                  {session.scheme === "day" && todayReading ? (
+                  {personalText(session.scheme, drawn, todayReading) ? (
                     <View style={{ gap: 8 }}>
                       <Text size="caption" tone="muted">
                         {t("spread.day.short")}
                       </Text>
-                      <Text>{todayReading.shortText}</Text>
+                      <Text>{personalText(session.scheme, drawn, todayReading)?.shortText}</Text>
                       <Text size="caption" tone="muted">
                         {t("spread.day.full")}
                       </Text>
-                      <Text>{todayReading.fullText}</Text>
+                      <Text>{personalText(session.scheme, drawn, todayReading)?.fullText}</Text>
                     </View>
-                  ) : (
+                  ) : session.scheme === "yesNo" || session.scheme === "three" || session.scheme === "question" ? null : (
                     <Text>{card.readings[drawn.position][locale]}</Text>
                   )}
                 </View>
@@ -496,6 +559,44 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
       </View>
     </Screen>,
     );
+}
+
+function spreadReady(scheme: string, threeReady: boolean, questionReady: boolean): boolean {
+  if (scheme === "three") {
+    return threeReady;
+  }
+  if (scheme === "question") {
+    return questionReady;
+  }
+  return true;
+}
+
+function readingReady(
+  scheme: string,
+  todayReading: { shortText: string; fullText: string } | null,
+  yesNoReady: boolean,
+): boolean {
+  if (scheme === "day") {
+    return todayReading !== null;
+  }
+  if (scheme === "yesNo") {
+    return yesNoReady;
+  }
+  return true;
+}
+
+function personalText(
+  scheme: string,
+  drawn: { shortText?: string; fullText?: string },
+  todayReading: { shortText: string; fullText: string } | null,
+): { shortText: string; fullText: string } | null {
+  if (scheme === "day") {
+    return todayReading;
+  }
+  if (drawn.shortText && drawn.fullText) {
+    return { shortText: drawn.shortText, fullText: drawn.fullText };
+  }
+  return null;
 }
 
 function DayReadingNotice({

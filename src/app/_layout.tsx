@@ -7,13 +7,16 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AccountHeader, startAccount } from "@/features/account";
 import { startJournal } from "@/features/journal";
-import { startDaySync } from "@/features/spreads";
+import { startDaySync, startQuestionReading, startThreeReading, startYesNoReading } from "@/features/spreads";
 
 export default function RootLayout() {
   const path = usePathname();
   useEffect(() => {
     startJournal();
     startDaySync();
+    startYesNoReading();
+    startThreeReading();
+    startQuestionReading();
     startAccount();
   }, []);
 

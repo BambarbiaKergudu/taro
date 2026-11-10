@@ -1,0 +1,34 @@
+const positions = ["past", "present", "future"] as const;
+
+export type ThreeReading = { position: (typeof positions)[number]; shortText: string; fullText: string };
+
+export function readThreeReading(value: unknown): ThreeReading[] | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const cards = (value as { cards?: unknown }).cards;
+  if (!Array.isArray(cards) || cards.length !== positions.length) {
+    return null;
+  }
+  const byPosition = new Map<string, ThreeReading>();
+  for (const item of cards) {
+    if (!item || typeof item !== "object") {
+      return null;
+    }
+    const row = item as { position?: unknown; shortText?: unknown; fullText?: unknown };
+    if (typeof row.position !== "string" || typeof row.shortText !== "string" || typeof row.fullText !== "string") {
+      return null;
+    }
+    const shortText = row.shortText.trim();
+    const fullText = row.fullText.trim();
+    if (!positions.includes(row.position as ThreeReading["position"]) || !shortText || !fullText) {
+      return null;
+    }
+    byPosition.set(row.position, { position: row.position as ThreeReading["position"], shortText, fullText });
+  }
+  const ordered = positions.map((position) => byPosition.get(position));
+  if (ordered.some((item) => !item)) {
+    return null;
+  }
+  return ordered as ThreeReading[];
+}

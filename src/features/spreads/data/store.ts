@@ -10,7 +10,7 @@ import { drawDistinct } from "../rules/draw";
 import { dayProfileReady, personalCardId } from "../rules/personalDay";
 import { isSchemeId, SCHEMES, type SchemeId } from "../rules/schemes";
 
-export type DrawnCard = { cardId: CardId; position: PositionId };
+export type DrawnCard = { cardId: CardId; position: PositionId; shortText?: string; fullText?: string };
 
 type Session = {
   scheme: SchemeId;
@@ -126,6 +126,12 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     const reading = useDayStore.getState().reading;
     const dayReading = session.scheme === "day" && reading?.date === today ? reading : null;
     if (session.scheme === "day" && !dayReading) {
+      return;
+    }
+    if (
+      (session.scheme === "yesNo" || session.scheme === "three" || session.scheme === "question") &&
+      session.cards.some((card) => !card.shortText || !card.fullText)
+    ) {
       return;
     }
     const alreadyReported = session.scheme === "day" && useDayStore.getState().reportedDay === today;
