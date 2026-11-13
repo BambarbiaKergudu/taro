@@ -1,11 +1,13 @@
 import { create } from "zustand";
 
-import { ApiError, apiRequest } from "@/kernel/api/client";
+import { ApiError } from "@/kernel/api/client";
 import { getCard } from "@/kernel/catalog";
 import { eventBus } from "@/kernel/events/bus";
 import { useProfileStore } from "@/kernel/profile/store";
 
 import { blockReadingUntilConsent } from "./consentGate";
+import { placeReading } from "./placeReading";
+import { cancelReadingAttempt, readingAttemptIsCurrent, requestModelReading, startReadingAttempt, waitBeforeReadingError } from "./readingRequest";
 import { readQuestionReading } from "../rules/questionReading";
 import { useSessionStore } from "./store";
 
@@ -37,6 +39,14 @@ export function startQuestionReading(): void {
   });
 }
 
+export function cancelQuestionReading(): void {
+  cancelReadingAttempt("question");
+  loading = false;
+  if (useQuestionReadingStatus.getState().status === "loading") {
+    useQuestionReadingStatus.getState().setStatus("idle");
+  }
+}
+
 export async function loadQuestionReading(): Promise<void> {
   const session = useSessionStore.getState().session;
   if (!session || session.scheme !== "question" || !session.question || session.cards.length !== 3) {
@@ -57,13 +67,15 @@ export async function loadQuestionReading(): Promise<void> {
   }
   loading = true;
   useQuestionReadingStatus.getState().setStatus("loading");
+  const started = Date.now();
+  const attempt = startReadingAttempt("question");
   const question = session.question;
   const cardIds = session.cards.map((card) => card.cardId).join(",");
   try {
     const profile = useProfileStore.getState();
-    const response = await apiRequest<unknown>("/functions/v1/your-question", {
-      method: "POST",
-      body: JSON.stringify({
+    const response = await requestModelReading<unknown>(
+      "/functions/v1/your-question",
+      JSON.stringify({
         locale: profile.locale,
         question,
         profile: {
@@ -88,27 +100,40 @@ export async function loadQuestionReading(): Promise<void> {
           };
         }),
       }),
-    });
+      attempt.signal,
+    );
+    if (!readingAttemptIsCurrent("question", attempt.id)) {
+      return;
+    }
     const reading = readQuestionReading(response);
-    const current = useSessionStore.getState().session;
-    const sameDraw = current?.cards.map((card) => card.cardId).join(",") === cardIds;
-    if (!reading || !current || current.scheme !== "question" || current.question !== question || !sameDraw) {
+    if (!reading) {
       throw new Error("empty reading");
     }
-    useSessionStore.setState({
-      session: {
-        ...current,
-        cards: current.cards.map((drawn) => {
-          const text = reading.find((item) => item.position === drawn.position);
-          return text ? { ...drawn, shortText: text.shortText, fullText: text.fullText } : drawn;
-        }),
-      },
-    });
-    useQuestionReadingStatus.getState().setStatus("ready");
+    if (!readingAttemptIsCurrent("question", attempt.id)) {
+      return;
+    }
+    const placed = placeReading(
+      "question",
+      question,
+      cardIds,
+      reading.map((item) => ({ position: item.position, shortText: item.shortText, fullText: item.fullText })),
+    );
+    useQuestionReadingStatus.getState().setStatus(placed ? "ready" : "idle");
   } catch (error) {
+    if (!readingAttemptIsCurrent("question", attempt.id) || attempt.signal.aborted) {
+      return;
+    }
     const signedOut = error instanceof ApiError && error.status === 401;
+    if (!signedOut) {
+      await waitBeforeReadingError(started, attempt.signal);
+    }
+    if (!readingAttemptIsCurrent("question", attempt.id) || attempt.signal.aborted) {
+      return;
+    }
     useQuestionReadingStatus.getState().setStatus(signedOut ? "signedOut" : "error");
   } finally {
-    loading = false;
+    if (readingAttemptIsCurrent("question", attempt.id)) {
+      loading = false;
+    }
   }
 }

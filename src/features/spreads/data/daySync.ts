@@ -7,6 +7,7 @@ import { type Locale } from "@/kernel/i18n/dictionary";
 import { useProfileStore } from "@/kernel/profile/store";
 
 import { blockReadingUntilConsent } from "./consentGate";
+import { requestModelReading, waitBeforeReadingError } from "./readingRequest";
 import { readDayReading } from "../rules/dayReading";
 import { reconcileDay, type DayRecord } from "../rules/daySync";
 import { dayProfileReady } from "../rules/personalDay";
@@ -83,6 +84,7 @@ async function syncDay(): Promise<void> {
     return;
   }
   syncing = true;
+  const started = Date.now();
   const hadReading = Boolean(local.shortText && local.fullText);
   if (!hadReading) {
     useDayReadingStatus.getState().setStatus("loading");
@@ -114,6 +116,9 @@ async function syncDay(): Promise<void> {
   } catch (error) {
     const signedOut = error instanceof ApiError && error.status === 401;
     if (!localRecord()?.shortText) {
+      if (!signedOut) {
+        await waitBeforeReadingError(started);
+      }
       useDayReadingStatus.getState().setStatus(signedOut ? "signedOut" : "error");
     }
   } finally {
@@ -147,9 +152,9 @@ async function requestReading(localDate: string, cardId: CardId, locale: Locale)
 async function ask(localDate: string, cardId: CardId, locale: Locale) {
   const profile = useProfileStore.getState();
   const card = getCard(cardId);
-  const response = await apiRequest<unknown>("/functions/v1/card-of-day", {
-    method: "POST",
-    body: JSON.stringify({
+  const response = await requestModelReading<unknown>(
+    "/functions/v1/card-of-day",
+    JSON.stringify({
       localDate,
       locale,
       profile: {
@@ -170,7 +175,7 @@ async function ask(localDate: string, cardId: CardId, locale: Locale) {
         symbolism: card.symbolism[locale],
       },
     }),
-  });
+  );
   return readDayReading(response);
 }
 

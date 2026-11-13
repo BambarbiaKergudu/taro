@@ -1,11 +1,13 @@
 import { create } from "zustand";
 
-import { ApiError, apiRequest } from "@/kernel/api/client";
+import { ApiError } from "@/kernel/api/client";
 import { getCard } from "@/kernel/catalog";
 import { eventBus } from "@/kernel/events/bus";
 import { useProfileStore } from "@/kernel/profile/store";
 
 import { blockReadingUntilConsent } from "./consentGate";
+import { placeReading } from "./placeReading";
+import { cancelReadingAttempt, readingAttemptIsCurrent, requestModelReading, startReadingAttempt, waitBeforeReadingError } from "./readingRequest";
 import { readThreeReading } from "../rules/threeReading";
 import { useSessionStore } from "./store";
 
@@ -37,6 +39,14 @@ export function startThreeReading(): void {
   });
 }
 
+export function cancelThreeReading(): void {
+  cancelReadingAttempt("three");
+  loading = false;
+  if (useThreeReadingStatus.getState().status === "loading") {
+    useThreeReadingStatus.getState().setStatus("idle");
+  }
+}
+
 export async function loadThreeReading(): Promise<void> {
   const session = useSessionStore.getState().session;
   if (!session || session.scheme !== "three" || !session.question || session.cards.length !== 3) {
@@ -57,13 +67,15 @@ export async function loadThreeReading(): Promise<void> {
   }
   loading = true;
   useThreeReadingStatus.getState().setStatus("loading");
+  const started = Date.now();
+  const attempt = startReadingAttempt("three");
   const question = session.question;
   const cardIds = session.cards.map((card) => card.cardId).join(",");
   try {
     const profile = useProfileStore.getState();
-    const response = await apiRequest<unknown>("/functions/v1/three-cards", {
-      method: "POST",
-      body: JSON.stringify({
+    const response = await requestModelReading<unknown>(
+      "/functions/v1/three-cards",
+      JSON.stringify({
         locale: profile.locale,
         question,
         profile: {
@@ -88,27 +100,40 @@ export async function loadThreeReading(): Promise<void> {
           };
         }),
       }),
-    });
+      attempt.signal,
+    );
+    if (!readingAttemptIsCurrent("three", attempt.id)) {
+      return;
+    }
     const reading = readThreeReading(response);
-    const current = useSessionStore.getState().session;
-    const sameDraw = current?.cards.map((card) => card.cardId).join(",") === cardIds;
-    if (!reading || !current || current.scheme !== "three" || current.question !== question || !sameDraw) {
+    if (!reading) {
       throw new Error("empty reading");
     }
-    useSessionStore.setState({
-      session: {
-        ...current,
-        cards: current.cards.map((drawn) => {
-          const text = reading.find((item) => item.position === drawn.position);
-          return text ? { ...drawn, shortText: text.shortText, fullText: text.fullText } : drawn;
-        }),
-      },
-    });
-    useThreeReadingStatus.getState().setStatus("ready");
+    if (!readingAttemptIsCurrent("three", attempt.id)) {
+      return;
+    }
+    const placed = placeReading(
+      "three",
+      question,
+      cardIds,
+      reading.map((item) => ({ position: item.position, shortText: item.shortText, fullText: item.fullText })),
+    );
+    useThreeReadingStatus.getState().setStatus(placed ? "ready" : "idle");
   } catch (error) {
+    if (!readingAttemptIsCurrent("three", attempt.id) || attempt.signal.aborted) {
+      return;
+    }
     const signedOut = error instanceof ApiError && error.status === 401;
+    if (!signedOut) {
+      await waitBeforeReadingError(started, attempt.signal);
+    }
+    if (!readingAttemptIsCurrent("three", attempt.id) || attempt.signal.aborted) {
+      return;
+    }
     useThreeReadingStatus.getState().setStatus(signedOut ? "signedOut" : "error");
   } finally {
-    loading = false;
+    if (readingAttemptIsCurrent("three", attempt.id)) {
+      loading = false;
+    }
   }
 }

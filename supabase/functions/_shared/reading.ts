@@ -1,4 +1,10 @@
-export async function postReading(messages: { role: string; content: string }[]): Promise<Response | null> {
+export async function postReading(
+  messages: { role: string; content: string }[],
+  signal?: AbortSignal,
+): Promise<Response | null> {
+  if (signal?.aborted) {
+    return null;
+  }
   const body = JSON.stringify({
     model: "openai-fast",
     temperature: 0.7,
@@ -10,17 +16,43 @@ export async function postReading(messages: { role: string; content: string }[])
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body,
+      signal,
     });
-  const first = await send();
-  if (first.status !== 402) {
-    return first;
+  try {
+    const first = await send();
+    if (signal?.aborted || first.status !== 402) {
+      return signal?.aborted ? null : first;
+    }
+    const waitSec = Number(first.headers.get("Retry-After") ?? "30");
+    if (!Number.isFinite(waitSec) || waitSec <= 0 || waitSec > 35) {
+      return first;
+    }
+    await pause(waitSec * 1000, signal);
+    if (signal?.aborted) {
+      return null;
+    }
+    return await send();
+  } catch {
+    return null;
   }
-  const waitSec = Number(first.headers.get("Retry-After") ?? "30");
-  if (!Number.isFinite(waitSec) || waitSec <= 0 || waitSec > 35) {
-    return first;
-  }
-  await new Promise((resolve) => setTimeout(resolve, waitSec * 1000));
-  return send();
+}
+
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener("abort", onAbort);
+  });
 }
 
 export function parseReading(content: string): { short: string; full: string } | null {

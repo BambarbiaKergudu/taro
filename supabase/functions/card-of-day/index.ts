@@ -62,7 +62,7 @@ Deno.serve(async (request) => {
     return json({ cardId: targetId, mismatch: true });
   }
 
-  const reading = await writeReading(locale, profile, card);
+  const reading = await writeReading(locale, profile, card, request.signal);
   if (!reading) {
     return json({ message: "Could not write the reading" }, 502);
   }
@@ -265,9 +265,10 @@ async function writeReading(
   locale: "ru" | "en",
   profile: DayProfile,
   card: CardBrief,
+  signal?: AbortSignal,
 ): Promise<{ short: string; full: string } | null> {
-  const response = await postReading(readingMessages(locale, profile, card));
-  if (!response?.ok) {
+  const response = await postReading(readingMessages(locale, profile, card), signal);
+  if (signal?.aborted || !response?.ok) {
     return null;
   }
   const payload = (await response.json()) as { choices?: { message?: { content?: string } }[] };

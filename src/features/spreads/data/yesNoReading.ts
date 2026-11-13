@@ -1,11 +1,13 @@
 import { create } from "zustand";
 
-import { ApiError, apiRequest } from "@/kernel/api/client";
+import { ApiError } from "@/kernel/api/client";
 import { getCard } from "@/kernel/catalog";
 import { eventBus } from "@/kernel/events/bus";
 import { useProfileStore } from "@/kernel/profile/store";
 
 import { blockReadingUntilConsent } from "./consentGate";
+import { placeReading } from "./placeReading";
+import { cancelReadingAttempt, readingAttemptIsCurrent, requestModelReading, startReadingAttempt, waitBeforeReadingError } from "./readingRequest";
 import { readDayReading } from "../rules/dayReading";
 import { useSessionStore } from "./store";
 
@@ -37,6 +39,14 @@ export function startYesNoReading(): void {
   });
 }
 
+export function cancelYesNoReading(): void {
+  cancelReadingAttempt("yesNo");
+  loading = false;
+  if (useYesNoReadingStatus.getState().status === "loading") {
+    useYesNoReadingStatus.getState().setStatus("idle");
+  }
+}
+
 export async function loadYesNoReading(): Promise<void> {
   const session = useSessionStore.getState().session;
   const card = session?.scheme === "yesNo" ? session.cards[0] : undefined;
@@ -55,13 +65,15 @@ export async function loadYesNoReading(): Promise<void> {
   }
   loading = true;
   useYesNoReadingStatus.getState().setStatus("loading");
+  const started = Date.now();
+  const attempt = startReadingAttempt("yesNo");
   const question = session.question;
   try {
     const profile = useProfileStore.getState();
     const catalog = getCard(card.cardId);
-    const response = await apiRequest<unknown>("/functions/v1/yes-no", {
-      method: "POST",
-      body: JSON.stringify({
+    const response = await requestModelReading<unknown>(
+      "/functions/v1/yes-no",
+      JSON.stringify({
         locale: profile.locale,
         question,
         answer: catalog.yesNo,
@@ -83,27 +95,37 @@ export async function loadYesNoReading(): Promise<void> {
           symbolism: catalog.symbolism[profile.locale],
         },
       }),
-    });
+      attempt.signal,
+    );
+    if (!readingAttemptIsCurrent("yesNo", attempt.id)) {
+      return;
+    }
     const reading = readDayReading(response);
-    const current = useSessionStore.getState().session;
-    if (!reading || "mismatch" in reading || !current || current.scheme !== "yesNo" || current.question !== question) {
+    if (!reading || "mismatch" in reading || reading.cardId !== card.cardId) {
       throw new Error("empty reading");
     }
-    useSessionStore.setState({
-      session: {
-        ...current,
-        cards: current.cards.map((drawn) =>
-          drawn.cardId === reading.cardId
-            ? { ...drawn, shortText: reading.shortText, fullText: reading.fullText }
-            : drawn,
-        ),
-      },
-    });
-    useYesNoReadingStatus.getState().setStatus("ready");
+    if (!readingAttemptIsCurrent("yesNo", attempt.id)) {
+      return;
+    }
+    const placed = placeReading("yesNo", question, card.cardId, [
+      { position: "yesNo", shortText: reading.shortText, fullText: reading.fullText },
+    ]);
+    useYesNoReadingStatus.getState().setStatus(placed ? "ready" : "idle");
   } catch (error) {
+    if (!readingAttemptIsCurrent("yesNo", attempt.id) || attempt.signal.aborted) {
+      return;
+    }
     const signedOut = error instanceof ApiError && error.status === 401;
+    if (!signedOut) {
+      await waitBeforeReadingError(started, attempt.signal);
+    }
+    if (!readingAttemptIsCurrent("yesNo", attempt.id) || attempt.signal.aborted) {
+      return;
+    }
     useYesNoReadingStatus.getState().setStatus(signedOut ? "signedOut" : "error");
   } finally {
-    loading = false;
+    if (readingAttemptIsCurrent("yesNo", attempt.id)) {
+      loading = false;
+    }
   }
 }

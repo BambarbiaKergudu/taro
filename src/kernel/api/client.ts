@@ -16,18 +16,23 @@ export type ApiClientOptions = {
   retries?: number;
 };
 
+export type ApiRequestInit = RequestInit & {
+  retries?: number;
+};
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function createApiClient(options: ApiClientOptions) {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const retries = options.retries ?? 2;
 
-  return async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return async function apiRequest<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
     if (!options.baseUrl) {
       throw new ApiError("API base URL is not configured", 0);
     }
 
-    const headers = new Headers(init.headers);
+    const { retries: attemptRetries, ...request } = init;
+    const retries = attemptRetries ?? options.retries ?? 2;
+    const headers = new Headers(request.headers);
     if (options.apiKey && !headers.has("apikey")) {
       headers.set("apikey", options.apiKey);
     }
@@ -37,7 +42,7 @@ export function createApiClient(options: ApiClientOptions) {
         headers.set("Authorization", `Bearer ${token}`);
       }
     }
-    if (init.body && !headers.has("Content-Type")) {
+    if (request.body && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
 
@@ -45,7 +50,7 @@ export function createApiClient(options: ApiClientOptions) {
     for (let attempt = 0; attempt <= retries; attempt += 1) {
       try {
         const response = await fetchImpl(`${options.baseUrl}${path}`, {
-          ...init,
+          ...request,
           headers,
         });
         if (!response.ok) {
@@ -54,6 +59,9 @@ export function createApiClient(options: ApiClientOptions) {
         return (await response.json()) as T;
       } catch (error) {
         lastError = error;
+        if (request.signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
+          throw error;
+        }
         const status = error instanceof ApiError ? error.status : 0;
         const retryable = status === 0 || status >= 500;
         if (!retryable || attempt === retries) {
