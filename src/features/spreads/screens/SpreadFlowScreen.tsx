@@ -19,9 +19,9 @@ import { useProfileStore } from "@/kernel/profile/store";
 import { Button, CardImage, FlipCard, Screen, Text, TextField, useTheme } from "@/kernel/ui";
 
 import { refreshDayReading, useDayReadingStatus } from "../data/daySync";
-import { loadQuestionReading, useQuestionReadingStatus } from "../data/questionReading";
-import { loadThreeReading, useThreeReadingStatus } from "../data/threeReading";
-import { loadYesNoReading, useYesNoReadingStatus } from "../data/yesNoReading";
+import { cancelQuestionReading, loadQuestionReading, useQuestionReadingStatus } from "../data/questionReading";
+import { cancelThreeReading, loadThreeReading, useThreeReadingStatus } from "../data/threeReading";
+import { cancelYesNoReading, loadYesNoReading, useYesNoReadingStatus } from "../data/yesNoReading";
 import { useSavedSpreads } from "../data/pendingSpread";
 import { cardFor, useDayStore, useSessionStore } from "../data/store";
 import { localDateKey } from "../rules/day";
@@ -84,6 +84,9 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   const [profileReady, setProfileReady] = useState(() => useProfileStore.persist.hasHydrated());
   const [consentReady, setConsentReady] = useState(() => useConsentStore.persist.hasHydrated());
   const [dismissedScheme, setDismissedScheme] = useState<string | null>(null);
+  const [yesNoAsked, setYesNoAsked] = useState(false);
+  const [threeAsked, setThreeAsked] = useState(false);
+  const [questionAsked, setQuestionAsked] = useState(false);
   const consentDismissed = dismissedScheme === scheme;
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const insets = useSafeAreaInsets();
@@ -162,74 +165,61 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
     }
   }, [begin, scheme, dayStoreReady, profileReady, profileFilled, consentReady]);
 
-  const yesNoCardId = session?.scheme === "yesNo" ? session.cards[0]?.cardId : undefined;
-  const yesNoQuestion = session?.scheme === "yesNo" ? session.question : undefined;
   const yesNoReady = Boolean(session?.scheme === "yesNo" && session.cards[0]?.shortText && session.cards[0]?.fullText);
-
-  useEffect(() => {
-    if (
-      !consentReady ||
-      !yesNoCardId ||
-      !yesNoQuestion ||
-      yesNoReady ||
-      yesNoStatus === "loading" ||
-      yesNoStatus === "error" ||
-      yesNoStatus === "consent"
-    ) {
+  const requestYesNoReading = () => {
+    setYesNoAsked(true);
+    if (yesNoStatus === "consent") {
+      setDismissedScheme(null);
       return;
     }
     void loadYesNoReading();
-  }, [consentReady, yesNoCardId, yesNoQuestion, yesNoReady, yesNoStatus]);
-
-  const threeKey =
-    session?.scheme === "three" ? session.cards.map((card) => `${card.position}:${card.cardId}`).join(",") : undefined;
-  const threeQuestion = session?.scheme === "three" ? session.question : undefined;
+  };
+  const askYesNoAnother = () => {
+    cancelYesNoReading();
+    setYesNoAsked(false);
+    setQuestion("");
+    askAnother();
+  };
+  const askAnotherQuestion = () => {
+    const current = useSessionStore.getState().session?.scheme;
+    if (current === "three") {
+      cancelThreeReading();
+    }
+    if (current === "question") {
+      cancelQuestionReading();
+    }
+    setQuestion("");
+    setThreeAsked(false);
+    setQuestionAsked(false);
+    askAnother();
+  };
   const threeReady = Boolean(
     session?.scheme === "three" &&
       session.cards.length === 3 &&
       session.cards.every((card) => card.shortText && card.fullText),
   );
-
-  useEffect(() => {
-    if (
-      !consentReady ||
-      !threeKey ||
-      !threeQuestion ||
-      threeReady ||
-      threeStatus === "loading" ||
-      threeStatus === "error" ||
-      threeStatus === "consent"
-    ) {
+  const requestThreeReading = () => {
+    setThreeAsked(true);
+    if (threeStatus === "consent") {
+      setDismissedScheme(null);
       return;
     }
     void loadThreeReading();
-  }, [consentReady, threeKey, threeQuestion, threeReady, threeStatus]);
+  };
 
-  const questionKey =
-    session?.scheme === "question"
-      ? session.cards.map((card) => `${card.position}:${card.cardId}`).join(",")
-      : undefined;
-  const ownQuestion = session?.scheme === "question" ? session.question : undefined;
   const questionReady = Boolean(
     session?.scheme === "question" &&
       session.cards.length === 3 &&
       session.cards.every((card) => card.shortText && card.fullText),
   );
-
-  useEffect(() => {
-    if (
-      !consentReady ||
-      !questionKey ||
-      !ownQuestion ||
-      questionReady ||
-      questionStatus === "loading" ||
-      questionStatus === "error" ||
-      questionStatus === "consent"
-    ) {
+  const requestQuestionReading = () => {
+    setQuestionAsked(true);
+    if (questionStatus === "consent") {
+      setDismissedScheme(null);
       return;
     }
     void loadQuestionReading();
-  }, [consentReady, questionKey, ownQuestion, questionReady, questionStatus]);
+  };
 
   useEffect(() => {
     if (!dayStoreReady || scheme !== "day" || seenOn === today) {
@@ -264,7 +254,13 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   const showDayLoader = dayStoreReady && profileReady && profileFilled && scheme === "day" && seenOn !== today;
   const consentStatus =
     scheme === "day" ? readingStatus : scheme === "yesNo" ? yesNoStatus : scheme === "three" ? threeStatus : questionStatus;
-  const consentOpen = consentReady && consentStatus === "consent" && !consentDismissed;
+  const consentOpen =
+    consentReady &&
+    consentStatus === "consent" &&
+    !consentDismissed &&
+    (scheme !== "yesNo" || yesNoAsked) &&
+    (scheme !== "three" || threeAsked) &&
+    (scheme !== "question" || questionAsked);
   const reopenConsent = () => setDismissedScheme(null);
   const allowReading = () => {
     useConsentStore.getState().grant();
@@ -461,15 +457,22 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
 
   if (session.stage === "layout" && (session.scheme === "three" || session.scheme === "question")) {
     return cover(
-      <Screen>
+      <Screen scroll={(session.scheme === "three" && threeReady) || (session.scheme === "question" && questionReady)}>
         <View style={{ gap: 8 }}>
           <Text size="title">{t(titleKey[session.scheme])}</Text>
           {session.question ? <Text tone="muted">{session.question}</Text> : null}
           <Text tone="muted">{t("spread.flip")}</Text>
         </View>
-        <View style={styles.diagonal}>
-          {session.cards.map((drawn, index) => (
-            <View key={drawn.position} style={[styles.diagonalCard, cardPlace(session.scheme, drawn.position, index)]}>
+        <View
+          style={[
+            styles.diagonal,
+            (session.scheme === "three" && threeReady) || (session.scheme === "question" && questionReady)
+              ? styles.diagonalWithReading
+              : null,
+          ]}
+        >
+          {session.cards.map((drawn) => (
+            <View key={drawn.position} style={[styles.diagonalCard, cardPlace(session.scheme, drawn.position)]}>
               <View
                 onLayout={(event) => {
                   const node = event.currentTarget as {
@@ -507,22 +510,34 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
           ))}
         </View>
         <View style={styles.readingSlot}>
-          {allOpen && spreadReady(session.scheme, threeReady, questionReady) ? (
-            <Button label={t("spread.reading")} variant="gradient" onPress={openReading} />
+          {(session.scheme === "three" && threeReady) || (session.scheme === "question" && questionReady) ? (
+            <View style={{ gap: 8, marginBottom: 8 }}>
+              {session.cards.map((drawn) => (
+                <View key={drawn.position} style={{ gap: 2 }}>
+                  <Text size="caption" tone="muted">
+                    {t(positionKey[drawn.position])}
+                  </Text>
+                  <Text>{drawn.shortText}</Text>
+                </View>
+              ))}
+            </View>
           ) : null}
-          {session.scheme === "three" && !threeReady && (allOpen || threeStatus === "consent") ? (
-            <DayReadingNotice
-              status={threeStatus}
-              onRetry={threeStatus === "consent" ? reopenConsent : () => void loadThreeReading()}
-            />
+          {(session.scheme === "three" && threeReady) || (session.scheme === "question" && questionReady) ? (
+            <Button label={t("spread.more")} variant="gradient" onPress={openReading} />
           ) : null}
-          {session.scheme === "question" && !questionReady && (allOpen || questionStatus === "consent") ? (
-            <DayReadingNotice
-              status={questionStatus}
-              onRetry={questionStatus === "consent" ? reopenConsent : () => void loadQuestionReading()}
-            />
+          {session.scheme === "three" && !threeReady && threeStatus !== "loading" && threeStatus !== "error" && threeStatus !== "signedOut" ? (
+            <Button label={t("spread.getReading")} variant="gradient" onPress={requestThreeReading} />
           ) : null}
-          <AnotherQuestion onPress={askAnother} />
+          {session.scheme === "three" && !threeReady && (threeStatus === "signedOut" || threeStatus === "error" || threeStatus === "loading") ? (
+            <DayReadingNotice status={threeStatus} onRetry={() => void loadThreeReading()} />
+          ) : null}
+          {session.scheme === "question" && !questionReady && questionStatus !== "loading" && questionStatus !== "error" && questionStatus !== "signedOut" ? (
+            <Button label={t("spread.getReading")} variant="gradient" onPress={requestQuestionReading} />
+          ) : null}
+          {session.scheme === "question" && !questionReady && (questionStatus === "signedOut" || questionStatus === "error" || questionStatus === "loading") ? (
+            <DayReadingNotice status={questionStatus} onRetry={() => void loadQuestionReading()} />
+          ) : null}
+          <AnotherQuestion onPress={askAnotherQuestion} />
         </View>
       </Screen>,
     );
@@ -586,8 +601,11 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
                 </View>
               ))}
             </View>
-            {allOpen && readingReady(session.scheme, todayReading, yesNoReady) ? (
+            {session.scheme !== "yesNo" && allOpen && readingReady(session.scheme, todayReading, yesNoReady) ? (
               <Button label={t("spread.reading")} variant="gradient" onPress={openReading} />
+            ) : null}
+            {session.scheme === "yesNo" && yesNoReady && allOpen ? (
+              <Button label={t("spread.more")} variant="gradient" onPress={openReading} />
             ) : null}
             {session.scheme === "day" && !todayReading && (allOpen || readingStatus === "consent") ? (
               <DayReadingNotice
@@ -595,13 +613,13 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
                 onRetry={readingStatus === "consent" ? reopenConsent : refreshDayReading}
               />
             ) : null}
-            {session.scheme === "yesNo" && !yesNoReady && (allOpen || yesNoStatus === "consent") ? (
-              <DayReadingNotice
-                status={yesNoStatus}
-                onRetry={yesNoStatus === "consent" ? reopenConsent : () => void loadYesNoReading()}
-              />
+            {session.scheme === "yesNo" && !yesNoReady && yesNoStatus !== "loading" && yesNoStatus !== "error" && yesNoStatus !== "signedOut" ? (
+              <Button label={t("spread.getReading")} variant="gradient" onPress={requestYesNoReading} />
             ) : null}
-            {session.scheme === "yesNo" ? <AnotherQuestion onPress={askAnother} /> : null}
+            {session.scheme === "yesNo" && !yesNoReady && (yesNoStatus === "signedOut" || yesNoStatus === "error" || yesNoStatus === "loading") ? (
+              <DayReadingNotice status={yesNoStatus} onRetry={() => void loadYesNoReading()} />
+            ) : null}
+            {session.scheme === "yesNo" ? <AnotherQuestion onPress={askYesNoAnother} /> : null}
           </View>
         ) : null}
         {session.stage === "result" ? (
@@ -634,23 +652,13 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
               );
             })}
             {session.scheme === "yesNo" || session.scheme === "three" || session.scheme === "question" ? (
-              <AnotherQuestion onPress={askAnother} />
+              <AnotherQuestion onPress={session.scheme === "yesNo" ? askYesNoAnother : askAnotherQuestion} />
             ) : null}
           </View>
         ) : null}
       </View>
     </Screen>,
     );
-}
-
-function spreadReady(scheme: string, threeReady: boolean, questionReady: boolean): boolean {
-  if (scheme === "three") {
-    return threeReady;
-  }
-  if (scheme === "question") {
-    return questionReady;
-  }
-  return true;
 }
 
 function readingReady(
@@ -731,11 +739,11 @@ function DayReadingNotice({
   return <Text tone="muted">{t("spread.day.preparing")}</Text>;
 }
 
-const diagonalPlace = [
-  { left: 0, bottom: 0, zIndex: 1 },
-  { left: "31%", top: "31%", zIndex: 2 },
-  { right: 0, top: 0, zIndex: 3 },
-] as const;
+const threePlace = {
+  past: { left: 0, top: "31%", transform: [{ translateY: 48 }], zIndex: 1 },
+  present: { left: "31%", top: "31%", zIndex: 2 },
+  future: { right: 0, top: "31%", transform: [{ translateY: -48 }], zIndex: 3 },
+} as const;
 
 const questionPlace = {
   situation: { left: 0, top: "50%", width: "32%", transform: [{ translateY: "-50%" }], zIndex: 1 },
@@ -743,11 +751,14 @@ const questionPlace = {
   advice: { right: 0, top: "50%", width: "32%", transform: [{ translateY: "-50%" }], zIndex: 1 },
 } as const;
 
-function cardPlace(scheme: string, position: string, index: number) {
+function cardPlace(scheme: string, position: string) {
   if (scheme === "question" && (position === "situation" || position === "obstacle" || position === "advice")) {
     return questionPlace[position];
   }
-  return diagonalPlace[index] ?? diagonalPlace[0];
+  if (position === "past" || position === "present" || position === "future") {
+    return threePlace[position];
+  }
+  return threePlace.past;
 }
 
 const styles = StyleSheet.create({
@@ -757,6 +768,10 @@ const styles = StyleSheet.create({
   diagonal: {
     flex: 1,
     marginTop: 12,
+  },
+  diagonalWithReading: {
+    flex: 0,
+    height: 420,
   },
   diagonalCard: {
     position: "absolute",

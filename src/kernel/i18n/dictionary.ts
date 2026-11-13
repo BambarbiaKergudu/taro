@@ -79,6 +79,8 @@ export const dictionary = {
   "spread.ask": { ru: "Спросить", en: "Ask" },
   "spread.anotherQuestion": { ru: "Задать другой вопрос", en: "Ask another question" },
   "spread.reading": { ru: "Толкование", en: "Reading" },
+  "spread.more": { ru: "Подробнее", en: "Read more" },
+  "spread.getReading": { ru: "Получить толкование", en: "Get the reading" },
   "spread.flip": { ru: "Коснитесь карты, чтобы открыть", en: "Tap a card to open it" },
 
   "account.title": { ru: "Аккаунт", en: "Account" },
@@ -152,7 +154,7 @@ export const dictionary = {
     ru: "Согласия нет. Перед следующей отправкой приложение спросит его снова.",
     en: "Consent is off. The app will ask again before the next reading is sent.",
   },
-  "settings.reading.revoke": { ru: "Отозвать согласие", en: "Withdraw consent" },
+  "settings.reading.consent": { ru: "Согласие на использование ИИ", en: "Consent to use AI" },
   "settings.consent.title": { ru: "Отправка толкования", en: "Sending a reading" },
   "settings.consent.body": {
     ru: "Чтобы написать толкование, приложение отправит сервису text.pollinations.ai ваш знак зодиака, пол и текст вопроса, если вы его задали. Другие данные анкеты этому сервису не отправляются.",

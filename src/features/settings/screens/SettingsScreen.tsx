@@ -8,6 +8,7 @@ export function SettingsScreen() {
   const t = useT();
   const theme = useTheme();
   const granted = useConsentStore((state) => state.granted);
+  const grant = useConsentStore((state) => state.grant);
   const revoke = useConsentStore((state) => state.revoke);
 
   return (
@@ -18,17 +19,19 @@ export function SettingsScreen() {
         <Text tone="muted">{granted ? t("settings.reading.granted") : t("settings.reading.absent")}</Text>
         <Pressable
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: !granted }}
+          accessibilityState={{ checked: granted }}
           onPress={() => {
             if (granted) {
               revoke();
+            } else {
+              grant();
             }
           }}
           style={styles.row}
         >
-          <Text style={styles.label}>{t("settings.reading.revoke")}</Text>
-          <View style={[styles.box, { borderColor: theme.accent, backgroundColor: granted ? "transparent" : theme.accent }]}>
-            {granted ? null : <View style={[styles.tick, { borderColor: theme.background }]} />}
+          <Text style={styles.label}>{t("settings.reading.consent")}</Text>
+          <View style={[styles.box, { borderColor: theme.accent, backgroundColor: granted ? theme.accent : "transparent" }]}>
+            {granted ? <View style={[styles.tick, { borderColor: theme.background }]} /> : null}
           </View>
         </Pressable>
       </View>
