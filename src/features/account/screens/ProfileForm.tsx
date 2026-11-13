@@ -7,8 +7,6 @@ import { useT } from "@/kernel/i18n/useT";
 import { useProfileStore, type Gender } from "@/kernel/profile/store";
 import { Button, Text, TextField, useTheme } from "@/kernel/ui";
 
-import { useAccountStore } from "../data/store";
-
 import {
   coordinateDraft,
   daysInMonth,
@@ -20,7 +18,6 @@ import {
   parseMonth,
   parseYear,
   profileErrors,
-  savedEmail,
   type ProfileField,
 } from "../rules/profile";
 
@@ -49,18 +46,16 @@ const errorKey = {
   year: "account.invalidDate",
   month: "account.invalidDate",
   day: "account.invalidDate",
-  email: "account.invalidEmail",
   hour: "account.invalidHour",
   minute: "account.invalidMinute",
   latitude: "account.invalidLatitude",
   longitude: "account.invalidLongitude",
-} as const satisfies Record<ProfileField, DictionaryKey>;
+} as const satisfies Record<Exclude<ProfileField, "email">, DictionaryKey>;
 
 export function ProfileForm() {
   const t = useT();
   const profile = useProfileStore.getState();
   const setName = useProfileStore((state) => state.setName);
-  const setEmail = useProfileStore((state) => state.setEmail);
   const setGender = useProfileStore((state) => state.setGender);
   const setBirthYear = useProfileStore((state) => state.setBirthYear);
   const setBirthMonth = useProfileStore((state) => state.setBirthMonth);
@@ -69,21 +64,18 @@ export function ProfileForm() {
   const setBirthMinute = useProfileStore((state) => state.setBirthMinute);
   const setLatitude = useProfileStore((state) => state.setLatitude);
   const setLongitude = useProfileStore((state) => state.setLongitude);
-  const sendCode = useAccountStore((state) => state.sendCode);
-  const storedEmail = useProfileStore((state) => state.email);
   const [name, setNameText] = useState(profile.name);
   const [gender, setGenderChoice] = useState<Gender | null>(profile.gender);
   const [year, setYear] = useState(() => text(profile.birthYear));
   const [month, setMonth] = useState(() => text(profile.birthMonth));
   const [day, setDay] = useState(() => text(profile.birthDay));
-  const [email, setEmailText] = useState(profile.email);
   const [hour, setHour] = useState(() => text(profile.birthHour));
   const [minute, setMinute] = useState(() => text(profile.birthMinute));
   const [latitude, setLatitudeText] = useState(() => text(profile.latitude));
   const [longitude, setLongitudeText] = useState(() => text(profile.longitude));
   const [errors, setErrors] = useState<ProfileField[]>([]);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<"saved" | "mailed" | null>(null);
+  const [notice, setNotice] = useState(false);
   const [failed, setFailed] = useState(false);
   const allowLeave = useRef(false);
   const theme = useTheme();
@@ -110,7 +102,7 @@ export function ProfileForm() {
     label: String(index).padStart(2, "0"),
   }));
 
-  const draft = { name, gender, year, month, day, email, hour, minute, latitude, longitude, precise, nowYear };
+  const draft = { name, gender, year, month, day, email: "", hour, minute, latitude, longitude, precise, nowYear };
 
   const change = (field: ProfileField | ProfileField[], update: () => void) => {
     const fields = Array.isArray(field) ? field : [field];
@@ -122,7 +114,7 @@ export function ProfileForm() {
   const dateError = errors.some((item) => item === "year" || item === "month" || item === "day");
 
   useEffect(() => {
-    if (!saving && notice === null) {
+    if (!saving && !notice) {
       return;
     }
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => true);
@@ -142,17 +134,15 @@ export function ProfileForm() {
   }, [navigation, saving, notice]);
 
   const save = async () => {
-    const found = profileErrors(draft, storedEmail.trim() !== "");
+    const found = profileErrors(draft);
     setErrors(found);
     setFailed(false);
     if (found.length > 0) {
       return;
     }
-    const mailed = email.trim() !== "";
     const parsedYear = parseYear(year, nowYear);
     const parsedMonth = parseMonth(month);
     setName(name.trim());
-    setEmail(mailed ? savedEmail(email) : "");
     setGender(gender);
     setBirthYear(parsedYear);
     setBirthMonth(parsedMonth);
@@ -165,13 +155,8 @@ export function ProfileForm() {
     }
     setSaving(true);
     try {
-      const wait = new Promise((resolve) => setTimeout(resolve, 2000));
-      if (mailed) {
-        await Promise.all([sendCode(email), wait]);
-      } else {
-        await wait;
-      }
-      setNotice(mailed ? "mailed" : "saved");
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      setNotice(true);
     } catch {
       setFailed(true);
     } finally {
@@ -251,16 +236,6 @@ export function ProfileForm() {
           />
         </View>
       </Field>
-      <Field error={errors.includes("email") ? t(errorKey.email) : null}>
-        <TextField
-          value={email}
-          onChangeText={(value) => change("email", () => setEmailText(value))}
-          placeholder={t("account.email")}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          style={errors.includes("email") ? { borderColor: theme.danger } : undefined}
-        />
-      </Field>
       <View style={styles.locked}>
         <View style={styles.row}>
           <OptionMenu
@@ -325,11 +300,10 @@ export function ProfileForm() {
           <ActivityIndicator size="large" color={theme.accent} />
         </View>
       </Modal>
-      <Modal visible={notice !== null} transparent animationType="fade" onRequestClose={() => undefined}>
+      <Modal visible={notice} transparent animationType="fade" onRequestClose={() => undefined}>
         <View style={styles.noticeBackdrop}>
           <View style={[styles.notice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text size="title">{t("account.saved")}</Text>
-            {notice === "mailed" ? <Text>{t("account.mailSent")}</Text> : null}
             <Button
               label={t("account.ok")}
               variant="gradient"

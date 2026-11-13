@@ -82,6 +82,14 @@ function decodeJwt(token: string): { sub?: string; email?: string } {
   }
 }
 
+export function requestAppleSession(request: RequestJson, identityToken: string, nonce: string, nowMs: number): Promise<Session> {
+  return request<AuthPayload>("/auth/v1/token?grant_type=id_token", {
+    method: "POST",
+    headers: anonHeaders(),
+    body: JSON.stringify({ provider: "apple", id_token: identityToken, nonce }),
+  }).then((payload) => sessionFromAuth(payload, payload.user.email ?? "", nowMs));
+}
+
 export function verifyEmailCode(request: RequestJson, email: string, code: string, nowMs: number): Promise<Session> {
   return request<AuthPayload>("/auth/v1/verify", {
     method: "POST",

@@ -1,4 +1,4 @@
-import { requestEmailCode, sessionFromAuth, sessionFromRedirect, verifyEmailCode } from "./auth";
+import { requestAppleSession, requestEmailCode, sessionFromAuth, sessionFromRedirect, verifyEmailCode } from "./auth";
 
 describe("email auth", () => {
   it("asks the server for a code with the anon key", async () => {
@@ -45,6 +45,30 @@ describe("email auth", () => {
     );
     expect(session.expiresAt).toBe(1_700_000_000 + 3600);
     expect(session.email).toBe("person@example.com");
+  });
+
+  it("exchanges an Apple identity token for a session", async () => {
+    const request = jest.fn().mockResolvedValue({
+      access_token: "access",
+      refresh_token: "refresh",
+      expires_in: 3600,
+      expires_at: 1_800_000_000,
+      user: { id: "user-1", email: "user@privaterelay.appleid.com" },
+    });
+    await expect(requestAppleSession(request, "identity-token", "raw-nonce", 0)).resolves.toMatchObject({
+      accessToken: "access",
+      userId: "user-1",
+      email: "user@privaterelay.appleid.com",
+    });
+    expect(request).toHaveBeenCalledWith("/auth/v1/token?grant_type=id_token", {
+      method: "POST",
+      headers: {
+        apikey: "",
+        Authorization: "Bearer ",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ provider: "apple", id_token: "identity-token", nonce: "raw-nonce" }),
+    });
   });
 
   it("reads a session from the link in the email", () => {

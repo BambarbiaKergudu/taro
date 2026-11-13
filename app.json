@@ -16,6 +16,7 @@
         }
       ],
       "expo-image",
+      "expo-apple-authentication",
       "./plugins/withNoScriptSandbox"
     ],
     "experiments": {
@@ -24,7 +25,8 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.lapusinskij.taro",
-      "appleTeamId": "3M8R729MR8"
+      "appleTeamId": "3M8R729MR8",
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {

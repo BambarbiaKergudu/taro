@@ -88,6 +88,7 @@ export const dictionary = {
   "account.code": { ru: "Код из письма", en: "Code from the email" },
   "account.sendCode": { ru: "Получить код", en: "Send code" },
   "account.signIn": { ru: "Войти", en: "Sign in" },
+  "account.signedIn": { ru: "Вы вошли", en: "You are signed in" },
   "account.signOut": { ru: "Выйти", en: "Sign out" },
   "account.signOutAsk": { ru: "Выйти из аккаунта?", en: "Sign out?" },
   "account.sent": { ru: "Код отправлен на почту", en: "The code was sent to your email" },

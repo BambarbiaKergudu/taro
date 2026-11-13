@@ -5,12 +5,13 @@ import { eventBus } from "@/kernel/events/bus";
 import { createPersistedStore, persistKey } from "@/kernel/store/createSlice";
 
 import { canSendCode, canVerifyCode, normalizeEmail, tokenStillValid } from "../rules/credentials";
-import { refreshEmailSession, requestEmailCode, revokeSession, sessionFromRedirect, verifyEmailCode, type Session } from "./auth";
+import { refreshEmailSession, requestEmailCode, revokeSession, requestAppleSession, sessionFromRedirect, verifyEmailCode, type Session } from "./auth";
 
 type AccountState = {
   session: Session | null;
   sendCode: (email: string) => Promise<void>;
   verifyCode: (email: string, code: string) => Promise<void>;
+  signInWithApple: (identityToken: string, nonce: string) => Promise<void>;
   signOut: () => Promise<void>;
   accessToken: () => Promise<string | null>;
 };
@@ -33,6 +34,14 @@ export const useAccountStore = createPersistedStore<AccountState>(persistKey("ac
       throw new Error("invalid code");
     }
     const session = await verifyEmailCode(apiRequest, normalized, token, Date.now());
+    set({ session });
+    publishSession(session);
+  },
+  signInWithApple: async (identityToken, nonce) => {
+    const session = await requestAppleSession(apiRequest, identityToken, nonce, Date.now());
+    if (!session.userId) {
+      throw new Error("missing user");
+    }
     set({ session });
     publishSession(session);
   },

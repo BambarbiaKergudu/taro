@@ -6,6 +6,7 @@ import { useT } from "@/kernel/i18n/useT";
 import { Button, Screen, Text, useTheme } from "@/kernel/ui";
 
 import { useAccountStore } from "../data/store";
+import { AppleSignIn } from "./AppleSignIn";
 import { ProfileForm } from "./ProfileForm";
 
 export function AccountScreen() {
@@ -40,9 +41,12 @@ export function AccountScreen() {
       <ProfileForm />
       {session ? (
         <View style={styles.session}>
+          <Text>{session.email ? `${t("account.signedIn")} · ${session.email}` : t("account.signedIn")}</Text>
           <Button label={t("account.signOut")} variant="gradient" onPress={() => setConfirming(true)} />
         </View>
-      ) : null}
+      ) : (
+        <AppleSignIn />
+      )}
       <Modal visible={confirming} transparent animationType="fade" onRequestClose={() => undefined}>
         <View style={styles.backdrop}>
           <View style={[styles.dialog, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -66,6 +70,7 @@ export function AccountScreen() {
 const styles = StyleSheet.create({
   session: {
     marginTop: 12,
+    gap: 12,
   },
   backdrop: {
     flex: 1,
