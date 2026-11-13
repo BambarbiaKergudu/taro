@@ -5,10 +5,11 @@ import { getCard } from "@/kernel/catalog";
 import { eventBus } from "@/kernel/events/bus";
 import { useProfileStore } from "@/kernel/profile/store";
 
+import { blockReadingUntilConsent } from "./consentGate";
 import { readDayReading } from "../rules/dayReading";
 import { useSessionStore } from "./store";
 
-type ReadingStatus = "idle" | "loading" | "ready" | "error" | "signedOut";
+type ReadingStatus = "idle" | "loading" | "ready" | "error" | "signedOut" | "consent";
 
 export const useYesNoReadingStatus = create<{ status: ReadingStatus; setStatus: (status: ReadingStatus) => void }>(
   (set) => ({
@@ -44,6 +45,9 @@ export async function loadYesNoReading(): Promise<void> {
   }
   if (!userId) {
     useYesNoReadingStatus.getState().setStatus("signedOut");
+    return;
+  }
+  if (blockReadingUntilConsent((status) => useYesNoReadingStatus.getState().setStatus(status))) {
     return;
   }
   if (loading) {

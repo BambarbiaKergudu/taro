@@ -6,6 +6,7 @@ import { eventBus } from "@/kernel/events/bus";
 import { type Locale } from "@/kernel/i18n/dictionary";
 import { useProfileStore } from "@/kernel/profile/store";
 
+import { blockReadingUntilConsent } from "./consentGate";
 import { readDayReading } from "../rules/dayReading";
 import { reconcileDay, type DayRecord } from "../rules/daySync";
 import { dayProfileReady } from "../rules/personalDay";
@@ -19,7 +20,7 @@ type RemoteDay = {
   full_text: string | null;
 };
 
-type ReadingStatus = "idle" | "loading" | "ready" | "error" | "signedOut";
+type ReadingStatus = "idle" | "loading" | "ready" | "error" | "signedOut" | "consent";
 
 export const useDayReadingStatus = create<{ status: ReadingStatus; setStatus: (status: ReadingStatus) => void }>(
   (set) => ({
@@ -97,6 +98,9 @@ async function syncDay(): Promise<void> {
     }
     const current = result.next ?? local;
     if ((!current.shortText || !current.fullText) && isCardId(current.cardId)) {
+      if (blockReadingUntilConsent((status) => useDayReadingStatus.getState().setStatus(status))) {
+        return;
+      }
       await requestReading(current.date, current.cardId, profile.locale);
     }
     const saved = localRecord();
