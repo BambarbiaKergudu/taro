@@ -11,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useConsentStore } from "@/kernel/consent/store";
 import { type PositionId, type YesNo } from "@/kernel/catalog";
 import { type DictionaryKey } from "@/kernel/i18n/dictionary";
 import { useT } from "@/kernel/i18n/useT";
@@ -26,6 +27,7 @@ import { cardFor, useDayStore, useSessionStore } from "../data/store";
 import { localDateKey } from "../rules/day";
 import { dayProfileReady } from "../rules/personalDay";
 import { isSchemeId } from "../rules/schemes";
+import { ReadingConsent } from "./ReadingConsent";
 
 const titleKey = {
   day: "spread.day.title",
@@ -80,6 +82,9 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [dayStoreReady, setDayStoreReady] = useState(() => useDayStore.persist.hasHydrated());
   const [profileReady, setProfileReady] = useState(() => useProfileStore.persist.hasHydrated());
+  const [consentReady, setConsentReady] = useState(() => useConsentStore.persist.hasHydrated());
+  const [dismissedScheme, setDismissedScheme] = useState<string | null>(null);
+  const consentDismissed = dismissedScheme === scheme;
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const insets = useSafeAreaInsets();
   const keyboardLift = useSharedValue(0);
@@ -128,6 +133,9 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
       useProfileStore.persist.hasHydrated()
         ? undefined
         : useProfileStore.persist.onFinishHydration(() => setProfileReady(true)),
+      useConsentStore.persist.hasHydrated()
+        ? undefined
+        : useConsentStore.persist.onFinishHydration(() => setConsentReady(true)),
     ];
     return () => {
       for (const stop of stops) {
@@ -145,25 +153,33 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   }, []);
 
   useEffect(() => {
-    if (scheme === "day" && (!dayStoreReady || !profileReady || !profileFilled)) {
+    if (scheme === "day" && (!dayStoreReady || !profileReady || !profileFilled || !consentReady)) {
       return;
     }
     begin(scheme);
     if (scheme === "day") {
       refreshDayReading();
     }
-  }, [begin, scheme, dayStoreReady, profileReady, profileFilled]);
+  }, [begin, scheme, dayStoreReady, profileReady, profileFilled, consentReady]);
 
   const yesNoCardId = session?.scheme === "yesNo" ? session.cards[0]?.cardId : undefined;
   const yesNoQuestion = session?.scheme === "yesNo" ? session.question : undefined;
   const yesNoReady = Boolean(session?.scheme === "yesNo" && session.cards[0]?.shortText && session.cards[0]?.fullText);
 
   useEffect(() => {
-    if (!yesNoCardId || !yesNoQuestion || yesNoReady || yesNoStatus === "loading" || yesNoStatus === "error") {
+    if (
+      !consentReady ||
+      !yesNoCardId ||
+      !yesNoQuestion ||
+      yesNoReady ||
+      yesNoStatus === "loading" ||
+      yesNoStatus === "error" ||
+      yesNoStatus === "consent"
+    ) {
       return;
     }
     void loadYesNoReading();
-  }, [yesNoCardId, yesNoQuestion, yesNoReady, yesNoStatus]);
+  }, [consentReady, yesNoCardId, yesNoQuestion, yesNoReady, yesNoStatus]);
 
   const threeKey =
     session?.scheme === "three" ? session.cards.map((card) => `${card.position}:${card.cardId}`).join(",") : undefined;
@@ -175,11 +191,19 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   );
 
   useEffect(() => {
-    if (!threeKey || !threeQuestion || threeReady || threeStatus === "loading" || threeStatus === "error") {
+    if (
+      !consentReady ||
+      !threeKey ||
+      !threeQuestion ||
+      threeReady ||
+      threeStatus === "loading" ||
+      threeStatus === "error" ||
+      threeStatus === "consent"
+    ) {
       return;
     }
     void loadThreeReading();
-  }, [threeKey, threeQuestion, threeReady, threeStatus]);
+  }, [consentReady, threeKey, threeQuestion, threeReady, threeStatus]);
 
   const questionKey =
     session?.scheme === "question"
@@ -193,11 +217,19 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
   );
 
   useEffect(() => {
-    if (!questionKey || !ownQuestion || questionReady || questionStatus === "loading" || questionStatus === "error") {
+    if (
+      !consentReady ||
+      !questionKey ||
+      !ownQuestion ||
+      questionReady ||
+      questionStatus === "loading" ||
+      questionStatus === "error" ||
+      questionStatus === "consent"
+    ) {
       return;
     }
     void loadQuestionReading();
-  }, [questionKey, ownQuestion, questionReady, questionStatus]);
+  }, [consentReady, questionKey, ownQuestion, questionReady, questionStatus]);
 
   useEffect(() => {
     if (!dayStoreReady || scheme !== "day" || seenOn === today) {
@@ -230,6 +262,27 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
     paddingBottom: keyboardLift.value,
   }));
   const showDayLoader = dayStoreReady && profileReady && profileFilled && scheme === "day" && seenOn !== today;
+  const consentStatus =
+    scheme === "day" ? readingStatus : scheme === "yesNo" ? yesNoStatus : scheme === "three" ? threeStatus : questionStatus;
+  const consentOpen = consentReady && consentStatus === "consent" && !consentDismissed;
+  const reopenConsent = () => setDismissedScheme(null);
+  const allowReading = () => {
+    useConsentStore.getState().grant();
+    setDismissedScheme(null);
+    if (scheme === "day") {
+      refreshDayReading();
+      return;
+    }
+    if (scheme === "yesNo") {
+      void loadYesNoReading();
+      return;
+    }
+    if (scheme === "three") {
+      void loadThreeReading();
+      return;
+    }
+    void loadQuestionReading();
+  };
   const theme = useTheme();
   const navigation = useNavigation() as unknown as {
     setOptions: (options: { gestureEnabled: boolean }) => void;
@@ -335,6 +388,7 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
           <ActivityIndicator size="large" color={theme.accent} />
         </View>
       ) : null}
+      {consentOpen ? <ReadingConsent onAgree={allowReading} onDecline={() => setDismissedScheme(scheme)} /> : null}
     </View>
   );
 
@@ -456,11 +510,17 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
           {allOpen && spreadReady(session.scheme, threeReady, questionReady) ? (
             <Button label={t("spread.reading")} variant="gradient" onPress={openReading} />
           ) : null}
-          {session.scheme === "three" && allOpen && !threeReady ? (
-            <DayReadingNotice status={threeStatus} onRetry={() => void loadThreeReading()} />
+          {session.scheme === "three" && !threeReady && (allOpen || threeStatus === "consent") ? (
+            <DayReadingNotice
+              status={threeStatus}
+              onRetry={threeStatus === "consent" ? reopenConsent : () => void loadThreeReading()}
+            />
           ) : null}
-          {session.scheme === "question" && allOpen && !questionReady ? (
-            <DayReadingNotice status={questionStatus} onRetry={() => void loadQuestionReading()} />
+          {session.scheme === "question" && !questionReady && (allOpen || questionStatus === "consent") ? (
+            <DayReadingNotice
+              status={questionStatus}
+              onRetry={questionStatus === "consent" ? reopenConsent : () => void loadQuestionReading()}
+            />
           ) : null}
           <AnotherQuestion onPress={askAnother} />
         </View>
@@ -529,11 +589,17 @@ export function SpreadFlowScreen({ scheme }: { scheme: string }) {
             {allOpen && readingReady(session.scheme, todayReading, yesNoReady) ? (
               <Button label={t("spread.reading")} variant="gradient" onPress={openReading} />
             ) : null}
-            {session.scheme === "day" && allOpen && !todayReading ? (
-              <DayReadingNotice status={readingStatus} onRetry={refreshDayReading} />
+            {session.scheme === "day" && !todayReading && (allOpen || readingStatus === "consent") ? (
+              <DayReadingNotice
+                status={readingStatus}
+                onRetry={readingStatus === "consent" ? reopenConsent : refreshDayReading}
+              />
             ) : null}
-            {session.scheme === "yesNo" && allOpen && !yesNoReady ? (
-              <DayReadingNotice status={yesNoStatus} onRetry={() => void loadYesNoReading()} />
+            {session.scheme === "yesNo" && !yesNoReady && (allOpen || yesNoStatus === "consent") ? (
+              <DayReadingNotice
+                status={yesNoStatus}
+                onRetry={yesNoStatus === "consent" ? reopenConsent : () => void loadYesNoReading()}
+              />
             ) : null}
             {session.scheme === "yesNo" ? <AnotherQuestion onPress={askAnother} /> : null}
           </View>
@@ -624,10 +690,18 @@ function DayReadingNotice({
   status,
   onRetry,
 }: {
-  status: "idle" | "loading" | "ready" | "error" | "signedOut";
+  status: "idle" | "loading" | "ready" | "error" | "signedOut" | "consent";
   onRetry: () => void;
 }) {
   const t = useT();
+  if (status === "consent") {
+    return (
+      <View style={{ gap: 12 }}>
+        <Text>{t("settings.consent.waiting")}</Text>
+        <Button label={t("settings.consent.review")} variant="gradient" onPress={onRetry} />
+      </View>
+    );
+  }
   if (status === "signedOut") {
     return (
       <View style={{ gap: 12 }}>

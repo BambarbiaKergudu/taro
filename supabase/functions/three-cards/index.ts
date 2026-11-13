@@ -1,3 +1,4 @@
+import { modelPerson } from "../_shared/person.ts";
 import { postReading } from "../_shared/reading.ts";
 import cardIds from "../card-of-day/card-ids.json" with { type: "json" };
 import { type DayProfile } from "../card-of-day/personalDay.ts";
@@ -178,7 +179,7 @@ async function writeReading(
         `Write in ${language}.`,
         'Return only JSON: {"cards":[{"position":"past","short":"...","full":"..."},{"position":"present","short":"...","full":"..."},{"position":"future","short":"...","full":"..."}]}',
         "Each short is one or two sentences. Each full is two or three paragraphs of plain text, without a title or a list.",
-        "Use the question and the person's details only to make the tone specific.",
+        "Use the question, sun sign, and gender only to make the tone specific.",
         "Do not invent events from their life.",
         "Do not give medical, legal, or financial instructions.",
       ].join(" "),
@@ -187,11 +188,7 @@ async function writeReading(
       role: "user",
       content: JSON.stringify({
         question,
-        name: profile.name.trim(),
-        gender: profile.gender,
-        birthDate: [profile.birthYear, profile.birthMonth, profile.birthDay],
-        birthTime: profile.birthHour === null ? null : [profile.birthHour, profile.birthMinute],
-        birthPlace: profile.latitude === null ? null : [profile.latitude, profile.longitude],
+        ...modelPerson(profile),
         cards: cards.map((card) => ({
           position: card.position,
           name: card.name,

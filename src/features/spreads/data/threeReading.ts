@@ -5,10 +5,11 @@ import { getCard } from "@/kernel/catalog";
 import { eventBus } from "@/kernel/events/bus";
 import { useProfileStore } from "@/kernel/profile/store";
 
+import { blockReadingUntilConsent } from "./consentGate";
 import { readThreeReading } from "../rules/threeReading";
 import { useSessionStore } from "./store";
 
-type ReadingStatus = "idle" | "loading" | "ready" | "error" | "signedOut";
+type ReadingStatus = "idle" | "loading" | "ready" | "error" | "signedOut" | "consent";
 
 export const useThreeReadingStatus = create<{ status: ReadingStatus; setStatus: (status: ReadingStatus) => void }>(
   (set) => ({
@@ -46,6 +47,9 @@ export async function loadThreeReading(): Promise<void> {
   }
   if (!userId) {
     useThreeReadingStatus.getState().setStatus("signedOut");
+    return;
+  }
+  if (blockReadingUntilConsent((status) => useThreeReadingStatus.getState().setStatus(status))) {
     return;
   }
   if (loading) {

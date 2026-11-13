@@ -18,6 +18,10 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>{t("nav.journal")}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="bookmark" md="auto-stories" />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="settings" disableAutomaticContentInsets>
+        <NativeTabs.Trigger.Label>{t("nav.settings")}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="gearshape" md="settings" />
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

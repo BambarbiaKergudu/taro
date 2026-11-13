@@ -8,6 +8,7 @@ export const dictionary = {
   "nav.spreads": { ru: "Расклады", en: "Spreads" },
   "nav.reference": { ru: "Справочник", en: "Reference" },
   "nav.journal": { ru: "Журнал", en: "Journal" },
+  "nav.settings": { ru: "Настройки", en: "Settings" },
 
   "language.ru": { ru: "Русский", en: "Russian" },
   "language.en": { ru: "Английский", en: "English" },
@@ -137,6 +138,33 @@ export const dictionary = {
     ru: "Чем больше данных Вы укажете, тем точнее будут с Вами карты.",
     en: "The more details you enter, the more closely the cards will meet you.",
   },
+
+  "settings.title": { ru: "Настройки", en: "Settings" },
+  "settings.reading.lead": {
+    ru: "Толкование готовит сервис text.pollinations.ai. Ему отправляются знак зодиака, пол и текст вопроса, если вы его задали.",
+    en: "A reading is prepared by text.pollinations.ai. It receives your zodiac sign, gender, and the question text when you ask one.",
+  },
+  "settings.reading.granted": {
+    ru: "Согласие дано. Отправка толкований разрешена.",
+    en: "Consent is on. Readings can be sent.",
+  },
+  "settings.reading.absent": {
+    ru: "Согласия нет. Перед следующей отправкой приложение спросит его снова.",
+    en: "Consent is off. The app will ask again before the next reading is sent.",
+  },
+  "settings.reading.revoke": { ru: "Отозвать согласие", en: "Withdraw consent" },
+  "settings.consent.title": { ru: "Отправка толкования", en: "Sending a reading" },
+  "settings.consent.body": {
+    ru: "Чтобы написать толкование, приложение отправит сервису text.pollinations.ai ваш знак зодиака, пол и текст вопроса, если вы его задали. Другие данные анкеты этому сервису не отправляются.",
+    en: "To write the reading, the app will send your zodiac sign, gender, and the question text, if you asked one, to text.pollinations.ai. Other profile details are not sent to that service.",
+  },
+  "settings.consent.agree": { ru: "Соглашаюсь", en: "I agree" },
+  "settings.consent.decline": { ru: "Не сейчас", en: "Not now" },
+  "settings.consent.waiting": {
+    ru: "Толкование ждёт согласия на отправку",
+    en: "The reading is waiting for consent to send",
+  },
+  "settings.consent.review": { ru: "Показать согласие", en: "Show the consent" },
 
   "sign.aries": { ru: "Овен", en: "Aries" },
   "sign.taurus": { ru: "Телец", en: "Taurus" },
