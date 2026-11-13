@@ -16,17 +16,21 @@ export function SettingsScreen() {
       <View style={styles.section}>
         <Text>{t("settings.reading.lead")}</Text>
         <Text tone="muted">{granted ? t("settings.reading.granted") : t("settings.reading.absent")}</Text>
-        {granted ? (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: false }}
-            onPress={revoke}
-            style={styles.row}
-          >
-            <Text style={styles.label}>{t("settings.reading.revoke")}</Text>
-            <View style={[styles.box, { borderColor: theme.accent }]} />
-          </Pressable>
-        ) : null}
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: !granted }}
+          onPress={() => {
+            if (granted) {
+              revoke();
+            }
+          }}
+          style={styles.row}
+        >
+          <Text style={styles.label}>{t("settings.reading.revoke")}</Text>
+          <View style={[styles.box, { borderColor: theme.accent, backgroundColor: granted ? "transparent" : theme.accent }]}>
+            {granted ? null : <View style={[styles.tick, { borderColor: theme.background }]} />}
+          </View>
+        </Pressable>
       </View>
     </Screen>
   );
@@ -51,5 +55,15 @@ const styles = StyleSheet.create({
     height: 24,
     borderWidth: 1.5,
     borderRadius: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tick: {
+    width: 6,
+    height: 12,
+    marginTop: -2,
+    borderRightWidth: 2,
+    borderBottomWidth: 2,
+    transform: [{ rotate: "40deg" }],
   },
 });
